@@ -20,6 +20,9 @@
 # production
 /build
 
+# datos locales de la demo
+/.demo-data/
+
 # misc
 .DS_Store
 *.pem

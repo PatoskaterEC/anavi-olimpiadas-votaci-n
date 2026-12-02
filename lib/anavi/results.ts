@@ -1,0 +1,89 @@
+import {
+  CONTESTS,
+  JORNADAS,
+  JURORS,
+  delegationsFor,
+  getSheet,
+  total,
+  type Contest,
+  type DayId,
+  type Delegation,
+  type DemoState,
+  type Sheet,
+  type TieResolution,
+} from "./event";
+
+export type ResultRow = {
+  delegation: Delegation;
+  sheets: (Sheet | undefined)[];
+  sum: number;
+  criteria: number[];
+};
+
+export type ResultGroup = {
+  id: string;
+  label: string;
+  contest: Contest;
+  rows: ResultRow[];
+  complete: boolean;
+  missing: number;
+  tied: ResultRow[];
+  winner?: ResultRow;
+  tieCriterion?: string;
+  resolution?: TieResolution;
+};
+
+export function compareResults(contest: Contest, first: ResultRow, second: ResultRow) {
+  if (first.sum !== second.sum) return second.sum - first.sum;
+  for (const index of contest.tieBreak) {
+    const difference = second.criteria[index] - first.criteria[index];
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+export function resultGroups(state: DemoState, day: DayId): ResultGroup[] {
+  const delegations = delegationsFor(day);
+  return CONTESTS.flatMap((contest) => {
+    const scopes = contest.scope === "nivel" ? JORNADAS[day].levels : [null];
+    return scopes.map((level) => {
+      const id = `${contest.id}:${level ?? day}`;
+      const rows = delegations
+        .filter((delegation) => level === null || delegation.level === level)
+        .map((delegation) => {
+          const sheets = JURORS.map(({ id }) => getSheet(state, id, delegation.code, contest.id));
+          const criteria = contest.criteria.map((_, index) => total(sheets.map((sheet) => sheet?.scores[index] ?? 0)));
+          return { delegation, sheets, criteria, sum: total(criteria) };
+        });
+      const missing = total(rows.map(({ sheets }) => sheets.filter((sheet) => !sheet).length));
+      const group: ResultGroup = {
+        id,
+        label: level === null ? JORNADAS[day].name : `Nivel ${level}`,
+        contest,
+        rows,
+        complete: missing === 0,
+        missing,
+        tied: [],
+      };
+      if (!group.complete) return group;
+
+      rows.sort((first, second) => compareResults(contest, first, second));
+      const [first, second] = rows;
+      const leaders = rows.filter((row) => compareResults(contest, first, row) === 0);
+      if (leaders.length > 1) {
+        group.tied = leaders;
+        const resolution = state.days[day].resolutions[id];
+        group.winner = leaders.find((row) => row.delegation.code === resolution?.delegation);
+        if (group.winner) group.resolution = resolution;
+        return group;
+      }
+
+      group.winner = first;
+      if (second && first.sum === second.sum) {
+        const criterion = contest.tieBreak.find((index) => first.criteria[index] !== second.criteria[index]);
+        if (criterion !== undefined) group.tieCriterion = contest.criteria[criterion].name;
+      }
+      return group;
+    });
+  });
+}
