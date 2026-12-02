@@ -6,6 +6,7 @@ import {
   CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardCheck, ClipboardList,
   Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
 } from "lucide-react";
+import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
 import { actorName, isJuror, JURORS, type Actor, type ContestId, type DayId, type DemoAction, type DemoState } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
 import { JurorView } from "./juror-view";
@@ -44,20 +45,22 @@ function subscribeToView(listener: () => void) {
 }
 
 async function requestState(actor: Actor, options: RequestInit = {}): Promise<DemoState> {
-  const response = await fetch(`/api/demo?vista=${actor}`, { cache: "no-store", ...options });
+  const response = await fetch(`/api/demo?vista=${actor}`, { cache: "no-store", ...options }).catch(() => {
+    throw new Error("No hay conexión con el servidor de la demo. Vuelve a intentar.");
+  });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw new Error(data?.error ?? "No se pudo cargar la demo. Intenta nuevamente.");
   return data;
 }
 
-export function EventDemo() {
+export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const actor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
   const [day, setDay] = useState<DayId>("primaria");
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
   const [contest, setContest] = useState<ContestId>("uniforme");
   const [snapshots, setSnapshots] = useState<Partial<Record<Actor, DemoState>>>({});
   const [retry, setRetry] = useState(0);
-  const [connection, setConnection] = useState<{ actor: Actor; message: string } | null>(null);
+  const [loadError, setLoadError] = useState<{ actor: Actor; message: string } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,36 +71,48 @@ export function EventDemo() {
   const section = selection?.actor === actor ? selection.section : links[0].id;
   const activeName = links.find((link) => link.id === section)?.name;
   const state = snapshots[actor];
+  const loadMessage = loadError?.actor === actor ? loadError.message : null;
 
   const storeSnapshot = useCallback((role: Actor, next: DemoState) => {
-    setSnapshots((previous) => (previous[role]?.revision ?? -1) >= next.revision ? previous : { ...previous, [role]: next });
-  }, []);
+    setSnapshots((previous) => {
+      if (!browserStorage && (previous[role]?.revision ?? -1) >= next.revision) return previous;
+      return { ...previous, [role]: next };
+    });
+  }, [browserStorage]);
 
   useEffect(() => {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const next = await requestState(actor, { signal: controller.signal });
+        const next = browserStorage
+          ? await accessBrowserDemo(actor)
+          : await requestState(actor, { signal: controller.signal });
         if (controller.signal.aborted) return;
         storeSnapshot(actor, next);
-        setConnection(null);
-      } catch {
+        setLoadError(null);
+      } catch (error) {
         if (!controller.signal.aborted) {
-          setConnection({ actor, message: "No hay conexión con el servidor de la demo. Vuelve a intentar." });
+          setLoadError({ actor, message: error instanceof Error ? error.message : "No se pudieron cargar las fichas." });
         }
       }
     }
+    function onStorage(event: StorageEvent) {
+      if (event.key === BROWSER_DEMO_KEY || event.key === null) void refresh();
+    }
+
     void refresh();
-    const timer = window.setInterval(() => {
+    const timer = browserStorage ? undefined : window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, 6000);
+    if (browserStorage) window.addEventListener("storage", onStorage);
     window.addEventListener("focus", refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", refresh);
     };
-  }, [actor, retry, storeSnapshot]);
+  }, [actor, browserStorage, retry, storeSnapshot]);
 
   useEffect(() => {
     if (notice?.tone !== "good") return;
@@ -125,11 +140,13 @@ export function EventDemo() {
     pending.current = true;
     setBusy(true);
     try {
-      const next = await requestState(actor, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
-      });
+      const next = browserStorage
+        ? await accessBrowserDemo(actor, action)
+        : await requestState(actor, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+        });
       storeSnapshot(actor, next);
-      setConnection(null);
+      setLoadError(null);
       setNotice({ tone: "good", text: success });
       return true;
     } catch (error) {
@@ -164,7 +181,10 @@ export function EventDemo() {
         </nav>
         <div className="sidebar-note">
           <span className="note-icon"><Database size={16} aria-hidden="true" /></span>
-          <div><strong>Entorno de demo</strong><p>Datos de ejemplo guardados en el servidor.</p></div>
+          <div>
+            <strong>Entorno de demo</strong>
+            <p>{browserStorage ? "Las fichas se guardan en este navegador." : "Datos de ejemplo guardados en el servidor."}</p>
+          </div>
         </div>
       </aside>
       <div className="main-shell">
@@ -187,11 +207,11 @@ export function EventDemo() {
             </div>
           </div>
         </header>
-        <main id="contenido" className="content" aria-busy={!state && connection?.actor !== actor}>
-          {connection?.actor === actor && (
+        <main id="contenido" className="content" aria-busy={!state && !loadMessage}>
+          {loadMessage && (
             <div className="connection-status" role="alert">
               <CircleAlert size={19} aria-hidden="true" />
-              <span>{connection.message}</span>
+              <span>{loadMessage}</span>
               <button type="button" className="text-button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button>
             </div>
           )}
@@ -214,7 +234,7 @@ export function EventDemo() {
             <>
               <TrackBanner title={isAdmin ? "Panel de coordinación" : "Mesa del jurado"}
                 description="Olimpiadas ANAVI · Sistema de calificación" />
-              {!connection && <p className="loading-status"><LoaderCircle size={18} aria-hidden="true" /> Cargando fichas…</p>}
+              {!loadMessage && <p className="loading-status"><LoaderCircle size={18} aria-hidden="true" /> Cargando fichas…</p>}
             </>
           )}
         </main>

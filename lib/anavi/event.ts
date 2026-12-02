@@ -158,6 +158,23 @@ export type DemoAction =
   | { type: "reopen-sheet"; day: DayId; juror: JurorId }
   | { type: "resolve-tie"; day: DayId; group: string; delegation: string; reason: string };
 
+function jurorDay(day: DayState, juror: JurorId): DayState {
+  return { confirmed: { [juror]: day.confirmed[juror] }, closedAt: day.closedAt, validatedAt: null, resolutions: {} };
+}
+
+export function viewFor(state: DemoState, actor: Actor): DemoState {
+  if (actor === "admin") return state;
+  return {
+    revision: state.revision,
+    sheets: Object.fromEntries(Object.entries(state.sheets).filter(([, sheet]) => sheet.juror === actor)),
+    days: {
+      primaria: jurorDay(state.days.primaria, actor),
+      secundaria: jurorDay(state.days.secundaria, actor),
+    },
+    audit: [],
+  };
+}
+
 export function isJuror(value: unknown): value is JurorId {
   return JURORS.some(({ id }) => id === value);
 }

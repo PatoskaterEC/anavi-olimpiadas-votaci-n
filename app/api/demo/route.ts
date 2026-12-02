@@ -1,9 +1,10 @@
-import { isJuror, type Actor } from "@/lib/anavi/event";
+import { isJuror, viewFor, type Actor } from "@/lib/anavi/event";
 import { applyDemoAction, DemoError } from "@/lib/anavi/mutations";
-import { accessDemoState, viewFor } from "@/lib/anavi/storage";
+import { accessDemoState, usesBrowserStorage } from "@/lib/anavi/storage";
 
 function role(request: Request): Actor {
   const actor = new URL(request.url).searchParams.get("vista");
+  if (usesBrowserStorage) throw new DemoError("En este despliegue, la demo guarda las fichas en el navegador.", 410);
   if (actor === "admin" || isJuror(actor)) return actor;
   throw new DemoError("Selecciona una vista de demo válida.");
 }
