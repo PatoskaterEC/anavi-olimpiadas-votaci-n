@@ -1,7 +1,7 @@
 import {
-  CONTESTS,
   JORNADAS,
   contestEntries,
+  contestsFor,
   getSheet,
   jurorsFor,
   total,
@@ -43,9 +43,9 @@ export function compareResults(contest: Contest, first: ResultRow, second: Resul
 }
 
 export function resultGroups(state: DemoState, day: DayId): ResultGroup[] {
-  const panel = jurorsFor(day);
-  return CONTESTS.flatMap((contest) => {
-    const entries = contestEntries(contest.id, day);
+  const panel = jurorsFor(day, state);
+  return contestsFor(state).flatMap((contest) => {
+    const entries = contestEntries(contest.id, day, state);
     const scopes = contest.scope === "nivel" ? JORNADAS[day].levels : [null];
     return scopes.map((level) => {
       const id = `${contest.id}:${level ?? day}`;
@@ -62,7 +62,7 @@ export function resultGroups(state: DemoState, day: DayId): ResultGroup[] {
         label: level === null ? JORNADAS[day].name : `Nivel ${level}`,
         contest,
         rows,
-        complete: missing === 0,
+        complete: panel.length > 0 && rows.length > 0 && missing === 0,
         missing,
         tied: [],
       };

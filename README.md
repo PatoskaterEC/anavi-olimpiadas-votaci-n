@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Votación · Olimpiadas ANAVI
 
-## Getting Started
+## Portal conectado a Supabase
 
-First, run the development server:
+El servidor de Next.js se conecta directamente a PostgreSQL por TLS. El esquema privado `anavi` contiene el catálogo de la edición 2026–2027, jurados, fichas, resultados y sesiones. El acceso al portal se gestiona en la aplicación.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+La preparación inicial usa estas variables en `.env.local`, que está excluido de Git:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Uso |
+| --- | --- |
+| `DATABASE_MIGRATION_URL` | Conexión del administrador de PostgreSQL mediante **Session pooler** (5432). Solo se usa al preparar la base. |
+| `DATABASE_URL` | Conexión del rol `anavi_app` mediante **Transaction pooler** (6543). Usa el mismo host y sufijo de proyecto y una contraseña aleatoria distinta. Es la única variable necesaria en Vercel. |
+| `ADMIN_INITIAL_PASSWORD` | Clave inicial de la cuenta **Administrador** (10–128 caracteres). Solo se usa al preparar la base. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Codifica los caracteres reservados de la contraseña de PostgreSQL en la URL. Ejecuta `npm install`, `npm run db:setup` y `npm run dev`. La carga inicial es de una sola vez por edición: ejecutar el comando otra vez conserva el panel, las contraseñas existentes y las calificaciones. El rol de la aplicación se crea si no existe; el comando no rota su contraseña.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+En el portal, entra como **Administrador** y abre **Jurados** para asignar claves a los cuatro jurados importados o registrar otros. El panel de una jornada queda fijo al guardar su primera ficha o mientras la jornada está bloqueada. Desactivar el acceso no elimina las fichas ni cambia el panel.
 
-## Learn More
+El catálogo instala 7 delegaciones por jornada, 5 certámenes y 16 criterios. Egipto y Noruega conservan sus fichas individuales de Desfile y comparten una participación de Show Artístico. La base arranca sin fichas de ejemplo.
 
-To learn more about Next.js, take a look at the following resources:
+## Demo
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Sin `DATABASE_URL` se mantiene el modo demo, con datos de ejemplo independientes del portal.

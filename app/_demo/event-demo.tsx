@@ -4,11 +4,12 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardList,
-  Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
+  Database, FileText, Flag, LayoutDashboard, LoaderCircle, LogOut, Trophy, UserRound, UsersRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
 import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState, type JurorId, type SaveAction } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
+import { AdminJurors } from "./admin-jurors";
 import { useAutosave } from "./autosave";
 import { JurorView, type ScoringSelection } from "./juror-view";
 import { ScoringRules } from "./scoring-rules";
@@ -25,8 +26,9 @@ const jurorLinks = [
   { id: "score", name: "Calificar", icon: ClipboardList },
 ] as const;
 
+const jurorsLink = { id: "jurors", name: "Jurados", icon: UsersRound } as const;
 const rulesLink = { id: "rules", name: "Reglas de calificación", icon: BookOpen } as const;
-type Section = AdminSection | "score";
+type Section = AdminSection | "score" | "jurors";
 type Notice = { tone: "good" | "error"; text: string };
 
 const viewChanged = "anavi-view-changed";
@@ -47,23 +49,29 @@ function subscribeToView(listener: () => void) {
   };
 }
 
-async function requestState(actor: Actor, options: RequestInit = {}): Promise<DemoState> {
-  const response = await fetch(`/api/demo?vista=${actor}`, { cache: "no-store", ...options }).catch(() => {
-    throw new Error("No hay conexión con el servidor de la demo. Vuelve a intentar.");
+async function requestState(actor: Actor, portal: boolean, options: RequestInit = {}): Promise<DemoState> {
+  const headers = new Headers(options.headers);
+  if (portal) headers.set("x-anavi-account", actor);
+  const response = await fetch(portal ? "/api/demo" : `/api/demo?vista=${actor}`, { cache: "no-store", ...options, headers }).catch(() => {
+    throw new Error("No hay conexión con el servidor. Vuelve a intentar.");
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.error ?? "No se pudo cargar la demo. Intenta nuevamente.");
+  if (!response.ok || !data) throw new Error(data?.error ?? "No se pudieron cargar las fichas. Intenta nuevamente.");
   return data;
 }
 
-function sendAction(actor: Actor, action: DemoAction, browserStorage: boolean) {
-  return browserStorage ? accessBrowserDemo(actor, action) : requestState(actor, {
+function sendAction(actor: Actor, action: DemoAction, browserStorage: boolean, portal: boolean) {
+  return browserStorage ? accessBrowserDemo(actor, action) : requestState(actor, portal, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
   });
 }
 
-export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
-  const actor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
+export function EventDemo({ browserStorage, account, onSignOut }: {
+  browserStorage: boolean; account?: { id: string; name: string }; onSignOut?: () => Promise<void>;
+}) {
+  const demoActor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
+  const actor = account?.id ?? demoActor;
+  const portal = Boolean(account);
   const [preferredDay, setDay] = useState<DayId>("primaria");
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
   const [showRules, setShowRules] = useState(false);
@@ -78,13 +86,13 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const pending = useRef(false);
 
   const isAdmin = actor === "admin";
-  const availableDays = isAdmin ? DAY_IDS : jurorDays(actor);
-  const day = availableDays.includes(preferredDay) ? preferredDay : availableDays[0];
-  const links = isAdmin ? adminLinks : jurorLinks;
+  const state = snapshots[actor];
+  const availableDays = isAdmin ? DAY_IDS : jurorDays(actor, state);
+  const day = availableDays.includes(preferredDay) ? preferredDay : availableDays[0] ?? preferredDay;
+  const links = isAdmin ? (portal ? [...adminLinks, jurorsLink] : adminLinks) : jurorLinks;
   const section = selection?.actor === actor ? selection.section : links[0].id;
   const activeSection = showRules ? rulesLink.id : section;
   const activeName = showRules ? rulesLink.name : links.find((link) => link.id === section)?.name;
-  const state = snapshots[actor];
   const loadMessage = loadError?.actor === actor ? loadError.message : null;
 
   const storeSnapshot = useCallback((role: Actor, next: DemoState) => {
@@ -95,10 +103,12 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   }, [browserStorage]);
 
   const autosave = useAutosave(async (juror: JurorId, action: SaveAction) => {
-    const next = await sendAction(juror, action, browserStorage);
+    const next = await sendAction(juror, action, browserStorage, portal);
     storeSnapshot(juror, next);
     if (juror === actor) setLoadError(null);
   });
+  const drafts = Object.values(autosave.drafts);
+  const saving = drafts.some((draft) => draft?.status === "queued" || draft?.status === "saving");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +116,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
       try {
         const next = browserStorage
           ? await accessBrowserDemo(actor)
-          : await requestState(actor, { signal: controller.signal });
+          : await requestState(actor, portal, { signal: controller.signal });
         if (controller.signal.aborted) return;
         storeSnapshot(actor, next);
         setLoadError(null);
@@ -132,7 +142,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", refresh);
     };
-  }, [actor, browserStorage, retry, storeSnapshot]);
+  }, [actor, browserStorage, portal, retry, storeSnapshot]);
 
   useEffect(() => {
     if (notice?.tone !== "good") return;
@@ -162,7 +172,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
     pending.current = true;
     setBusy(true);
     try {
-      const next = await sendAction(actor, action, browserStorage);
+      const next = await sendAction(actor, action, browserStorage, portal);
       storeSnapshot(actor, next);
       setLoadError(null);
       setNotice({ tone: "good", text: success });
@@ -173,6 +183,17 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
       return false;
     } finally {
       pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function endSession() {
+    if (!onSignOut || saving || (drafts.length && !window.confirm("Hay cambios sin guardar. ¿Quieres cerrar sesión?"))) return;
+    setBusy(true);
+    try {
+      await onSignOut();
+    } catch (error) {
+      setNotice({ tone: "error", text: (error as Error).message });
       setBusy(false);
     }
   }
@@ -197,22 +218,25 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
             </button>
           ))}
         </nav>
-        <div className="sidebar-note">
+        {!portal && <div className="sidebar-note">
           <span className="note-icon"><Database size={16} aria-hidden="true" /></span>
           <div>
             <strong>Entorno de demo</strong>
             <p>{browserStorage ? "Las fichas se guardan en este navegador." : "Datos de ejemplo guardados en el servidor."}</p>
           </div>
-        </div>
+        </div>}
       </aside>
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumbs" aria-label="Ubicación">
-            <span>{isAdmin ? "Coordinación" : actorName(actor)}</span>
+            <span>{isAdmin ? "Coordinación" : state ? actorName(actor, state) : account?.name ?? actorName(actor)}</span>
             <ChevronRight size={15} aria-hidden="true" />
             <strong>{activeName}</strong>
           </div>
           <div className="topbar-controls">
+            {portal ? <button type="button" className="button button-secondary" disabled={busy || saving} onClick={endSession}>
+              <LogOut size={16} aria-hidden="true" /> Cerrar sesión
+            </button> : <>
             <span className="demo-label"><i aria-hidden="true" /> Modo demo</span>
             <div className="role-picker">
               <UserRound size={17} aria-hidden="true" />
@@ -230,10 +254,11 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </div>
+            </>}
           </div>
         </header>
         <main id="contenido" className="content" aria-busy={!showRules && !state && !loadMessage}>
-          {showRules && <ScoringRules />}
+          {showRules && <ScoringRules state={state} />}
           {!showRules && loadMessage && (
             <div className="connection-status" role="alert">
               <CircleAlert size={19} aria-hidden="true" />
@@ -241,7 +266,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               <button type="button" className="text-button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button>
             </div>
           )}
-          {state && !isAdmin && (
+          {state && !isAdmin && availableDays.length > 0 && (
             <div hidden={showRules}>
               <JurorView key={`${actor}:${day}`} state={state} juror={actor} day={day} setDay={setDay}
                 autosave={autosave}
@@ -256,7 +281,11 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               />
             </div>
           )}
-          {!showRules && state && isAdmin && (
+          {!showRules && state && !isAdmin && !availableDays.length && (
+            <p className="empty-note">Ya no tienes jornadas asignadas. Consulta con Coordinación.</p>
+          )}
+          {!showRules && isAdmin && section === "jurors" && <AdminJurors />}
+          {!showRules && state && isAdmin && section !== "jurors" && (
             <AdminView
               state={state} day={day} setDay={setDay} section={section as AdminSection}
               contest={contest} setContest={setContest}
@@ -264,7 +293,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               busy={busy} ask={setConfirmation} perform={perform}
             />
           )}
-          {!showRules && !state && (
+          {!showRules && !state && section !== "jurors" && (
             <>
               <TrackBanner title={isAdmin ? "Panel de coordinación" : "Mesa del jurado"}
                 description="Olimpiadas ANAVI · Sistema de calificación" />

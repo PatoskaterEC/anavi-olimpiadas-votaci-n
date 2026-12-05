@@ -1,11 +1,12 @@
 import { AlertTriangle, ChevronDown, Medal, Trophy } from "lucide-react";
-import { CONTESTS, jurorsFor, maxScore, total, type ContestId, type DayId, type DayState } from "@/lib/anavi/event";
+import { contestsFor, jurorsFor, maxScore, total, type ContestId, type DayId, type DayState, type DemoState } from "@/lib/anavi/event";
 import { compareResults, type ResultGroup } from "@/lib/anavi/results";
 import { Badge, ContestIcon, EntryFlags, type Actions } from "./ui";
 
 export function AdminResults({
-  day, dayState, groups, contest, setContest, busy, perform,
+  state, day, dayState, groups, contest, setContest, busy, perform,
 }: Actions & {
+  state: DemoState;
   day: DayId;
   dayState: DayState;
   groups: ResultGroup[];
@@ -15,25 +16,24 @@ export function AdminResults({
   return (
     <div className="panel-stack">
       <div className="contest-picker" role="group" aria-label="Certamen de resultados">
-        {CONTESTS.map((item) => (
+        {contestsFor(state).map((item) => (
           <button type="button" key={item.id} aria-pressed={contest === item.id} onClick={() => setContest(item.id)}>
             <ContestIcon contest={item} /> {item.shortName}
           </button>
         ))}
       </div>
       {groups.filter((group) => group.contest.id === contest).map((group) => (
-        <ResultCard key={group.id} day={day} dayState={dayState} group={group} busy={busy} perform={perform} />
+        <ResultCard key={group.id} day={day} dayState={dayState} panel={jurorsFor(day, state)} group={group} busy={busy} perform={perform} />
       ))}
     </div>
   );
 }
 
-function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy" | "perform"> & {
-  day: DayId; dayState: DayState; group: ResultGroup;
+function ResultCard({ day, dayState, panel, group, busy, perform }: Pick<Actions, "busy" | "perform"> & {
+  day: DayId; dayState: DayState; panel: ReturnType<typeof jurorsFor>; group: ResultGroup;
 }) {
   const { contest, rows, winner, tieCriterion, resolution } = group;
   const max = maxScore(contest);
-  const panel = jurorsFor(day);
   const tied = group.tied.length > 1;
   const validated = Boolean(dayState.validatedAt);
   const title = !group.complete ? "Incompleto" : !winner ? "Empate pendiente" : validated ? "Validado" : "Provisional";

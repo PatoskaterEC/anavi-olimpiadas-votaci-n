@@ -1,13 +1,12 @@
 import { Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
 import { useState } from "react";
 import {
-  CONTESTS, JORNADAS, actorName, contestEntries, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
+  JORNADAS, actorName, contestEntries, contestsFor, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
   type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
 import type { Draft, useAutosave } from "./autosave";
 import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, stamp } from "./ui";
 
-const paradeContests = CONTESTS.filter((contest) => contest.id !== "show");
 const draftStatus = { incomplete: "Faltan criterios", queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
 
 export type ScoringSelection = {
@@ -31,16 +30,16 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
   const { drafts, update } = autosave;
 
   const { contestId, paradeContestId } = scoring;
-  const contest = CONTESTS.find((item) => item.id === contestId)!;
+  const contests = contestsFor(state);
+  const paradeContests = contests.filter((contest) => contest.id !== "show");
+  const contest = contests.find((item) => item.id === contestId)!;
   const dayState = state.days[day];
   const locked = Boolean(dayState.closedAt);
   const show = contestId === "show";
-  const paradeLineup = contestEntries("uniforme", day);
-  const showLineup = contestEntries("show", day);
-  const showEntry = showLineup.find((item) => item.members.some((member) => member.code === code))!;
-  const entry = show ? showEntry : paradeLineup.find((item) => item.code === code)!;
+  const showLineup = contestEntries("show", day, state);
+  const lineup = contestEntries(contestId, day, state);
+  const entry = lineup.find((item) => item.members.some((member) => member.code === code)) ?? lineup[0];
   const key = sheetKey(juror, entry.code, contestId);
-  const lineup = show ? showLineup : paradeLineup;
   const countOn = coverage.sheets.length;
   const showSaved = coverage.sheets.filter((sheet) => sheet.contest === "show").length;
 
@@ -50,9 +49,9 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
 
   return (
     <>
-      <PageIntro eyebrow={actorName(juror)} title="Mesa del jurado" description="Elige qué quieres calificar y luego selecciona a quién vas a evaluar." />
+      <PageIntro eyebrow={actorName(juror, state)} title="Mesa del jurado" description="Elige qué quieres calificar y luego selecciona a quién vas a evaluar." />
       <div className="section-toolbar">
-        <DayPicker day={day} onChange={setDay} days={jurorDays(juror)} />
+        <DayPicker day={day} onChange={setDay} days={jurorDays(juror, state)} />
       </div>
       {locked && (
         <div className="lock-notice"><LockKeyhole size={18} aria-hidden="true" />
@@ -90,7 +89,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
                   <span>{item.id === "embajador" ? "Embajador Cultural" : item.shortName}</span>
                   <ScoringProgress
                     saved={coverage.sheets.filter((sheet) => sheet.contest === item.id).length}
-                    expected={contestEntries(item.id, day).length}
+                    expected={contestEntries(item.id, day, state).length}
                   />
                 </button>
               ))}

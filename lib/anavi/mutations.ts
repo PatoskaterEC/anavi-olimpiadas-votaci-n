@@ -1,7 +1,7 @@
 import {
-  CONTESTS,
   JOINT_SHOW,
   contestEntries,
+  contestsFor,
   dayCoverage,
   isDay,
   isJuror,
@@ -28,14 +28,14 @@ function record(state: DemoState, actor: Actor, day: DayId, at: string, detail: 
 }
 
 function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unknown>, at: string) {
-  const contest = CONTESTS.find(({ id }) => id === input.contest);
+  const contest = contestsFor(state).find(({ id }) => id === input.contest);
   if (!contest) throw new DemoError("Selecciona un certamen válido.");
-  const entry = contestEntries(contest.id).find(({ code }) => code === input.delegation);
-  if (contest.id === "show" && JOINT_SHOW.members.some(({ code }) => code === input.delegation)) {
+  const entry = contestEntries(contest.id, undefined, state).find(({ code }) => code === input.delegation);
+  if (!entry && contest.id === "show" && JOINT_SHOW.members.some(({ code }) => code === input.delegation)) {
     throw new DemoError(`Recarga la demo y abre la ficha de Show Artístico de ${JOINT_SHOW.country}.`, 409);
   }
   if (!entry) throw new DemoError("Selecciona una participación válida para este certamen.");
-  if (!jurorDays(juror).includes(entry.day)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
+  if (!jurorDays(juror, state).includes(entry.day)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
 
   const { scores } = input;
   if (!Array.isArray(scores) || scores.length !== contest.criteria.length ||
@@ -70,6 +70,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
 
   switch (input.type) {
     case "fill-sample": {
+      if (state.catalog) throw new DemoError("Los puntajes de ejemplo solo están disponibles en la demo.", 403);
       if (day.closedAt) throw new DemoError("Habilita la edición para completar fichas.", 409);
       const added = fillMissingSample(state, id, at);
       if (!added) return false;
@@ -104,14 +105,14 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
     }
     case "validate": {
       if (day.validatedAt) return false;
-      if (!day.closedAt || coverage.sheets.length !== coverage.expected) {
+      if (!day.closedAt || !coverage.expected || coverage.sheets.length !== coverage.expected) {
         throw new DemoError("Todas las fichas deben estar guardadas y la edición bloqueada antes de validar.", 409);
       }
       if (resultGroups(state, id).some((group) => !group.winner)) {
         throw new DemoError("Resuelve los empates pendientes antes de validar ganadores.", 409);
       }
       day.validatedAt = at;
-      return record(state, actor, id, at, "Validó los 8 reconocimientos de la jornada.");
+      return record(state, actor, id, at, `Validó los ${resultGroups(state, id).length} reconocimientos de la jornada.`);
     }
     default:
       throw new DemoError("Acción de demo desconocida.");
@@ -121,7 +122,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
 export function applyDemoAction(state: DemoState, actor: Actor, input: Record<string, unknown>) {
   const now = new Date().toISOString();
   if (input.type === "save") {
-    if (!isJuror(actor)) throw new DemoError("Elige un jurado en el selector para calificar.", 403);
+    if (actor === "admin" || (!state.panels && !isJuror(actor))) throw new DemoError("Solo los jurados pueden calificar.", 403);
     return saveSheet(state, actor, input, now);
   }
   if (!isDay(input.day)) throw new DemoError("Selecciona una jornada válida.");

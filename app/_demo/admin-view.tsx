@@ -3,7 +3,7 @@ import {
   RotateCcw, ShieldCheck, Sparkles, Trophy, UsersRound, type LucideIcon,
 } from "lucide-react";
 import {
-  CONTESTS, JORNADAS, JUROR_COUNT, contestEntries, dayCoverage, total,
+  DAY_IDS, JORNADAS, contestsFor, dayCoverage, total,
   type ContestId, type DayId, type DemoState,
 } from "@/lib/anavi/event";
 import { resultGroups, type ResultGroup } from "@/lib/anavi/results";
@@ -26,7 +26,7 @@ type AdminProps = Actions & {
 
 const sectionCopy = {
   delegations: { title: "Delegaciones", description: "Consulta los cursos, niveles y el avance de cada delegación en el orden del programa." },
-  results: { title: "Resultados por certamen", description: "Revisa las sumas de los tres jurados y cómo se decide cada reconocimiento." },
+  results: { title: "Resultados por certamen", description: "Revisa las sumas de los jurados asignados y cómo se decide cada reconocimiento." },
   reports: { title: "Reportes de la jornada", description: "Descarga las calificaciones y consulta los cambios registrados por Coordinación y los jurados." },
 };
 
@@ -54,7 +54,7 @@ export function AdminView({
         <>
           <div className="stats-grid">
             <Stat icon={ClipboardList} tone="blue" label="Fichas registradas" value={coverage.sheets.length}
-              max={coverage.expected} detail={`${Math.round(coverage.sheets.length / coverage.expected * 100)} % de la jornada`} progress />
+              max={coverage.expected} detail={coverage.expected ? `${Math.round(coverage.sheets.length / coverage.expected * 100)} % de la jornada` : "Sin jurados asignados"} progress />
             <Stat icon={UsersRound} tone="teal" label="Jurados al día"
               value={coverage.jurors.filter((juror) => juror.count === coverage.perJuror).length}
               max={coverage.jurors.length} detail="Con todas sus fichas guardadas" />
@@ -64,7 +64,7 @@ export function AdminView({
               detail={dayState.validatedAt ? "Ganadores validados" : "En esta jornada"} />
           </div>
           <div className="overview-grid">
-            <ContestCoverage coverage={coverage} eventCount={Object.keys(state.sheets).length} onSelect={openResults} />
+              <ContestCoverage state={state} coverage={coverage} onSelect={openResults} />
             <div className="panel-stack">
               <JurorCoverage coverage={coverage} />
               <Workflow state={state} day={day} coverage={coverage} groups={groups}
@@ -75,7 +75,7 @@ export function AdminView({
       )}
       {section === "delegations" && <DelegationList day={day} coverage={coverage} />}
       {section === "results" && (
-        <AdminResults key={day} day={day} dayState={dayState} groups={groups} contest={contest} setContest={setContest} {...actions} />
+        <AdminResults key={day} state={state} day={day} dayState={dayState} groups={groups} contest={contest} setContest={setContest} {...actions} />
       )}
       {section === "reports" && <AdminReports state={state} day={day} groups={groups} />}
     </>
@@ -98,19 +98,21 @@ function Stat({ icon: Icon, tone, label, value, max, detail, progress }: {
   );
 }
 
-function ContestCoverage({ coverage, eventCount, onSelect }: {
-  coverage: Coverage; eventCount: number; onSelect: (contest: ContestId) => void;
+function ContestCoverage({ state, coverage, onSelect }: {
+  state: DemoState; coverage: Coverage; onSelect: (contest: ContestId) => void;
 }) {
-  const eventExpected = total(CONTESTS.map(({ id }) => contestEntries(id).length)) * JUROR_COUNT;
+  const eventCount = Object.keys(state.sheets).length;
+  const eventExpected = total(DAY_IDS.map((day) => dayCoverage(state, day).expected));
+  const contests = contestsFor(state);
   return (
     <section className="panel contest-coverage">
       <div className="panel-heading">
-        <div><h2>Avance por certamen</h2><p>Fichas guardadas por los tres jurados.</p></div>
-        <span className="panel-kicker">{CONTESTS.length} certámenes</span>
+        <div><h2>Avance por certamen</h2><p>Fichas guardadas por los jurados asignados.</p></div>
+        <span className="panel-kicker">{contests.length} certámenes</span>
       </div>
       <div className="coverage-table">
         <div className="coverage-header"><span>Certamen</span><span>Fichas guardadas</span></div>
-        {CONTESTS.map((contest) => {
+        {contests.map((contest) => {
           const count = coverage.sheets.filter((sheet) => sheet.contest === contest.id).length;
           const expected = coverage.cards.filter(({ contests }) => contests.includes(contest)).length * coverage.jurors.length;
           return (
@@ -174,9 +176,10 @@ function Workflow({ state, day, coverage, groups, openResults, busy, ask }: Acti
       <div className="workflow-body">
         {!closedAt ? (
           <>
-            <p>{missing > 0 ? `Faltan ${missing} fichas. Puedes bloquear la edición temporalmente y habilitarla más tarde.`
+            <p>{!coverage.expected ? "Asigna jurados a esta jornada para empezar a calificar."
+              : missing > 0 ? `Faltan ${missing} fichas. Puedes bloquear la edición temporalmente y habilitarla más tarde.`
               : "Todas las fichas están guardadas. Bloquea la edición para validar los ganadores."}</p>
-            <button className="button button-primary" type="button" disabled={busy}
+            <button className="button button-primary" type="button" disabled={busy || !coverage.expected}
               onClick={() => ask({
                 title: `¿Bloquear la edición de ${JORNADAS[day].name}?`,
                 description: "Los jurados podrán consultar sus fichas, pero dejarán de guardar cambios hasta que habilites la edición.",
@@ -222,7 +225,7 @@ function Workflow({ state, day, coverage, groups, openResults, busy, ask }: Acti
           </>
         )}
       </div>
-      {!closedAt && missing > 0 && (
+      {!state.catalog && !closedAt && missing > 0 && (
         <div className="workflow-sample">
           <span className="eyebrow">Atajo de la demo</span>
           <button type="button" className="text-button" disabled={busy} onClick={() => ask({

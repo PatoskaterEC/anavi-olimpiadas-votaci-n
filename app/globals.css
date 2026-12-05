@@ -40,6 +40,56 @@ h1, h2, h3, p { margin: 0; }
 svg { flex-shrink: 0; }
 small { font-size: .86em; }
 
+.portal-access {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.portal-card { width: min(100%, 425px); overflow: hidden; }
+.portal-masthead {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 22px;
+  border-bottom: 4px solid var(--orange);
+  background: var(--navy);
+  color: var(--surface);
+}
+.portal-masthead .eyebrow { color: var(--gold); }
+.portal-masthead h1 { font-size: clamp(20px, 5vw, 25px); font-weight: 850; }
+.portal-form { display: grid; gap: 14px; padding: 18px; }
+.portal-card .portal-form { padding: 22px; }
+.portal-form p { color: var(--muted); }
+.portal-form label, .portal-form legend { font-weight: 750; }
+.portal-form label { display: grid; gap: 5px; }
+.portal-form select, .portal-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 500;
+}
+.portal-form fieldset { min-width: 0; }
+.portal-form .form-check { display: inline-flex; align-items: center; gap: 8px; margin-right: 14px; min-height: 42px; font-weight: 600; }
+.form-check input { width: 17px; height: 17px; accent-color: var(--navy); }
+.portal-form .form-feedback { color: #9d3135; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.managed-juror-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 0;
+}
+.managed-juror-row + .managed-juror-row { border-top: 1px solid var(--line); }
+.managed-juror-row .juror-coverage-name { flex: 1 1 155px; overflow-wrap: anywhere; }
+
 .skip-link {
   position: fixed;
   z-index: 20;

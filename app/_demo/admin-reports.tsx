@@ -4,10 +4,11 @@ import type { ResultGroup } from "@/lib/anavi/results";
 import { stamp } from "./ui";
 
 export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup[]) {
-  const panel = jurorsFor(day);
+  const panel = jurorsFor(day, state);
+  const criteriaCount = Math.max(4, ...groups.map(({ contest }) => contest.criteria.length));
   const headers = [
     "Jornada", "Nivel", "Delegación", "Código", "Curso", "Certamen", "Ámbito", "Jurado",
-    "Criterio 1", "Puntos 1", "Criterio 2", "Puntos 2", "Criterio 3", "Puntos 3", "Criterio 4", "Puntos 4",
+    ...Array.from({ length: criteriaCount }, (_, index) => [`Criterio ${index + 1}`, `Puntos ${index + 1}`]).flat(),
     "Subtotal jurado", "Máximo jurado", "Suma de jurados", "Máximo de la suma",
     "Estado de ficha", "Estado del grupo", "Último guardado (UTC)",
   ];
@@ -15,7 +16,7 @@ export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup
     .flatMap(({ group, row }) => row.sheets.map((sheet, index) => {
       const { entry } = row;
       const max = maxScore(group.contest);
-      const criteria = Array.from({ length: 4 }, (_, criterion) => [
+      const criteria = Array.from({ length: criteriaCount }, (_, criterion) => [
         group.contest.criteria[criterion]?.name ?? "", sheet?.scores[criterion] ?? "",
       ]).flat();
       const status = !group.complete ? "Incompleto" : !group.winner ? "Empate pendiente" : state.days[day].validatedAt ? "Validado" : "Provisional";
@@ -26,7 +27,11 @@ export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup
         sheet ? "Guardada" : "Pendiente", status, sheet?.savedAt ?? "",
       ];
     })));
-  const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(";")).join("\r\n");
+  const csv = [headers, ...rows].map((row) => row.map((cell) => {
+    const text = String(cell);
+    const prefix = /^[\s]*[=+\-@]|^[\t\r\n]/.test(text) ? "'" : "";
+    return `"${prefix}${text.replaceAll('"', '""')}"`;
+  }).join(";")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
   const download = document.createElement("a");
   download.href = url;
@@ -54,7 +59,7 @@ export function AdminReports({ state, day, groups }: { state: DemoState; day: Da
             {history.map((entry) => (
               <li key={entry.id}>
                 <time dateTime={entry.at}>{stamp(entry.at)}</time>
-                <div><strong>{actorName(entry.actor)}</strong><p>{entry.detail}</p></div>
+                <div><strong>{actorName(entry.actor, state)}</strong><p>{entry.detail}</p></div>
               </li>
             ))}
           </ul>

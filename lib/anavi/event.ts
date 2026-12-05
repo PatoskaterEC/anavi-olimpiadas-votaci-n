@@ -13,8 +13,10 @@ export const JURORS = [
   { id: "fabian-tapia", name: "Fabián Tapia («The Lion»)", initials: "FT" },
 ] as const;
 
-export type JurorId = (typeof JURORS)[number]["id"];
+export type JurorId = string;
 export type Actor = "admin" | JurorId;
+export type Juror = { id: JurorId; name: string; initials: string };
+export type Panels = Record<DayId, Juror[]>;
 
 export const JUROR_COUNT = 3;
 const jurorIdsByDay: Record<DayId, readonly [JurorId, JurorId, JurorId]> = {
@@ -22,12 +24,12 @@ const jurorIdsByDay: Record<DayId, readonly [JurorId, JurorId, JurorId]> = {
   secundaria: ["rafa-jackson", "hector-garzon", "fabian-tapia"],
 };
 
-export function jurorsFor(day: DayId) {
-  return jurorIdsByDay[day].map((id) => JURORS.find((juror) => juror.id === id)!);
+export function jurorsFor(day: DayId, state?: Pick<DemoState, "panels">): Juror[] {
+  return state?.panels?.[day] ?? jurorIdsByDay[day].map((id) => JURORS.find((juror) => juror.id === id)!);
 }
 
-export function jurorDays(juror: JurorId) {
-  return DAY_IDS.filter((day) => jurorIdsByDay[day].includes(juror));
+export function jurorDays(juror: JurorId, state?: Pick<DemoState, "panels">) {
+  return DAY_IDS.filter((day) => jurorsFor(day, state).some(({ id }) => id === juror));
 }
 
 export type Level = 1 | 2 | 3 | 4;
@@ -157,9 +159,13 @@ const showEntries = [...new Set(delegationEntries.map((entry) =>
   jointShowMembers.some(({ code }) => code === entry.code) ? JOINT_SHOW : entry,
 ))];
 
-export function contestEntries(contest: ContestId, day?: DayId) {
-  const entries = contest === "show" ? showEntries : delegationEntries;
+export function contestEntries(contest: ContestId, day?: DayId, state?: DemoState) {
+  const entries = state?.catalog ? state.catalog.entries[contest] ?? [] : contest === "show" ? showEntries : delegationEntries;
   return day ? entries.filter((entry) => entry.day === day) : entries;
+}
+
+export function contestsFor(state?: DemoState) {
+  return state?.catalog?.contests ?? CONTESTS;
 }
 
 export type Sheet = {
@@ -190,6 +196,8 @@ export type DemoState = {
   archivedSheets?: Record<string, Sheet>;
   days: Record<DayId, DayState>;
   audit: AuditEntry[];
+  panels?: Panels;
+  catalog?: { contests: Contest[]; entries: Partial<Record<ContestId, ContestEntry[]>>; delegations: Delegation[] };
 };
 
 export type SaveAction = { type: "save"; delegation: string; contest: ContestId; scores: number[]; version: number | null };
@@ -227,12 +235,13 @@ export function isDay(value: unknown): value is DayId {
   return DAY_IDS.some((day) => day === value);
 }
 
-export function actorName(actor: Actor) {
-  return actor === "admin" ? "Administrador" : JURORS.find(({ id }) => id === actor)!.name;
+export function actorName(actor: Actor, state?: DemoState) {
+  return actor === "admin" ? "Administrador"
+    : DAY_IDS.flatMap((day) => jurorsFor(day, state)).find(({ id }) => id === actor)?.name ?? "Jurado";
 }
 
-export function delegationsFor(day: DayId) {
-  return DELEGATIONS.filter((delegation) => delegation.day === day);
+export function delegationsFor(day: DayId, state?: DemoState) {
+  return (state?.catalog?.delegations ?? DELEGATIONS).filter((delegation) => delegation.day === day);
 }
 
 export function sheetKey(juror: JurorId, delegation: string, contest: ContestId) {
@@ -252,13 +261,13 @@ export function maxScore(contest: Contest) {
 }
 
 export function dayCoverage(state: DemoState, day: DayId) {
-  const panel = jurorsFor(day);
+  const panel = jurorsFor(day, state);
   const cards = new Map<string, { entry: ContestEntry; contests: Contest[] }>();
   const sheets: Sheet[] = [];
   let perJuror = 0;
 
-  for (const contest of CONTESTS) {
-    for (const entry of contestEntries(contest.id, day)) {
+  for (const contest of contestsFor(state)) {
+    for (const entry of contestEntries(contest.id, day, state)) {
       const card = cards.get(entry.code) ?? { entry, contests: [] };
       card.contests.push(contest);
       cards.set(entry.code, card);
@@ -275,7 +284,7 @@ export function dayCoverage(state: DemoState, day: DayId) {
     count: sheets.filter((sheet) => sheet.juror === juror.id).length,
   }));
   return {
-    delegations: delegationsFor(day),
+    delegations: delegationsFor(day, state),
     cards: [...cards.values()],
     sheets,
     jurors,
