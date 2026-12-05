@@ -10,7 +10,7 @@ import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage
 import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState, type JurorId, type SaveAction } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
 import { useAutosave } from "./autosave";
-import { JurorView } from "./juror-view";
+import { JurorView, type ScoringSelection } from "./juror-view";
 import { ScoringRules } from "./scoring-rules";
 import { ConfirmDialog, TrackBanner, type Confirmation } from "./ui";
 
@@ -32,6 +32,7 @@ type Notice = { tone: "good" | "error"; text: string };
 
 const viewChanged = "anavi-view-changed";
 const defaultActor = () => "admin" as const;
+const defaultScoring: ScoringSelection = { contestId: "uniforme", paradeContestId: "uniforme" };
 
 function browserActor() {
   const value = new URLSearchParams(window.location.search).get("vista");
@@ -68,6 +69,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
   const [showRules, setShowRules] = useState(false);
   const [contest, setContest] = useState<ContestId>("uniforme");
+  const [scoring, setScoring] = useState<Partial<Record<JurorId, ScoringSelection>>>({});
   const [snapshots, setSnapshots] = useState<Partial<Record<Actor, DemoState>>>({});
   const [retry, setRetry] = useState(0);
   const [loadError, setLoadError] = useState<{ actor: Actor; message: string } | null>(null);
@@ -245,6 +247,14 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               <JurorView key={`${actor}:${day}`} state={state} juror={actor} day={day} setDay={setDay}
                 section={section === "progress" ? "progress" : "score"}
                 navigate={navigate} autosave={autosave}
+                scoring={scoring[actor] ?? defaultScoring}
+                selectContest={(contestId) => setScoring((previous) => ({
+                  ...previous,
+                  [actor]: {
+                    contestId,
+                    paradeContestId: contestId === "show" ? (previous[actor] ?? defaultScoring).paradeContestId : contestId,
+                  },
+                }))}
               />
             </div>
           )}

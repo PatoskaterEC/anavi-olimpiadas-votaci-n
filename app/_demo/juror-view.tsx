@@ -1,14 +1,19 @@
-import { ArrowRight, Check, ClipboardCheck, LockKeyhole, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, Flag, LockKeyhole, Sparkles } from "lucide-react";
 import { useState } from "react";
 import {
   CONTESTS, JORNADAS, actorName, contestEntries, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
   type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
 import type { Draft, useAutosave } from "./autosave";
-import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp } from "./ui";
+import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, stamp } from "./ui";
 
 const paradeContests = CONTESTS.filter((contest) => contest.id !== "show");
 const draftStatus = { incomplete: "Faltan criterios", queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
+
+export type ScoringSelection = {
+  contestId: ContestId;
+  paradeContestId: Exclude<ContestId, "show">;
+};
 
 type JurorProps = {
   state: DemoState;
@@ -18,14 +23,16 @@ type JurorProps = {
   section: "score" | "progress";
   navigate: (section: "score" | "progress") => void;
   autosave: ReturnType<typeof useAutosave>;
+  scoring: ScoringSelection;
+  selectContest: (contest: ContestId) => void;
 };
 
-export function JurorView({ state, juror, day, setDay, section, navigate, autosave }: JurorProps) {
+export function JurorView({ state, juror, day, setDay, section, navigate, autosave, scoring, selectContest }: JurorProps) {
   const coverage = dayCoverage(state, day);
   const [code, setCode] = useState(coverage.delegations[0].code);
-  const [contestId, setContest] = useState<ContestId>("uniforme");
   const { drafts, update } = autosave;
 
+  const { contestId, paradeContestId } = scoring;
   const contest = CONTESTS.find((item) => item.id === contestId)!;
   const dayState = state.days[day];
   const locked = Boolean(dayState.closedAt);
@@ -36,11 +43,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
   const entry = show ? showEntry : paradeLineup.find((item) => item.code === code)!;
   const key = sheetKey(juror, entry.code, contestId);
   const lineup = show ? showLineup : paradeLineup;
-  const activeContests = show ? [contest] : paradeContests;
-  const countSaved = (entryCode: string, contests: readonly Contest[]) =>
-    contests.filter(({ id }) => getSheet(state, juror, entryCode, id)).length;
   const countOn = coverage.sheets.length;
-  const showDone = Boolean(getSheet(state, juror, showEntry.code, "show"));
 
   function updateDraft(draft: Omit<Draft, "status"> | null, delay = 0) {
     update(juror, key, { delegation: entry.code, contest: contestId }, draft, delay);
@@ -49,7 +52,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
   return (
     <>
       {section === "score" ? (
-        <TrackBanner title="Mesa del jurado" description={`${actorName(juror)} · Selecciona una delegación y califica cada criterio.`} />
+        <PageIntro eyebrow={actorName(juror)} title="Mesa del jurado" description="Elige qué quieres calificar y luego selecciona a quién vas a evaluar." />
       ) : (
         <PageIntro eyebrow={actorName(juror)} title="Mi avance" description="Revisa qué fichas ya se guardaron y cuáles te faltan." />
       )}
@@ -67,49 +70,62 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
         </div>
       )}
       {section === "score" ? (
-        <div className="score-layout">
-          <aside className="panel delegation-picker">
-            <div className="panel-heading"><div><h2>{show ? "Presentaciones" : "Delegaciones"}</h2><p>Orden del programa</p></div></div>
-            {JORNADAS[day].levels.map((level) => (
-              <div className="delegation-level" key={level}>
-                <h3 className="eyebrow">Nivel {level}</h3>
-                {lineup.filter((item) => item.level === level).map((item) => (
-                  <button type="button" key={item.code} aria-pressed={item.code === entry.code}
-                    onClick={() => { if (item.code !== entry.code) setCode(item.members[0].code); }}>
-                    <EntryFlags entry={item} />
-                    <span><strong>{item.country}</strong><small>{item.course}</small></span>
-                    <span className="delegation-count" title="Fichas guardadas">{countSaved(item.code, activeContests)}/{activeContests.length}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </aside>
-          <section className="panel score-card">
-            <div className="score-delegation">
-              <EntryFlags entry={entry} />
-              <div><h2>{entry.country}</h2><p>{entry.course} · Nivel {entry.level}</p></div>
-            </div>
-            <div className="phase-picker" role="group" aria-label="Bloque de evaluación">
-              <button type="button" aria-pressed={!show} onClick={() => { if (show) setContest("uniforme"); }}>
-                Desfile <span>{countSaved(code, paradeContests)}/{paradeContests.length}</span>
+        <div className="panel-stack">
+          <section className="panel scoring-picker" aria-labelledby="scoring-picker-title">
+            <div className="panel-heading"><h2 id="scoring-picker-title">¿Qué quieres calificar?</h2></div>
+            <div className="phase-picker" role="group" aria-labelledby="scoring-picker-title">
+              <button type="button" aria-pressed={!show} onClick={() => selectContest(paradeContestId)}>
+                <span className="stat-icon stat-blue"><Flag size={19} aria-hidden="true" /></span>
+                <span><strong>Desfile</strong><small>Uniforme, Embajador Cultural, Pareja Deportiva y Pancarta</small></span>
               </button>
-              <button type="button" aria-pressed={show} onClick={() => setContest("show")}>
-                <Sparkles size={16} aria-hidden="true" />
-                {showEntry.members.length > 1 ? "Show artístico conjunto" : "Show artístico"} <span>{Number(showDone)}/1</span>
+              <button type="button" aria-pressed={show} onClick={() => selectContest("show")}>
+                <span className="stat-icon stat-gold"><Sparkles size={19} aria-hidden="true" /></span>
+                <span><strong>Show Artístico</strong><small>Una ficha por presentación</small></span>
               </button>
             </div>
             {!show && (
               <div className="rubric-tabs" role="group" aria-label="Certamen del desfile">
                 {paradeContests.map((item) => (
-                  <button type="button" key={item.id} aria-pressed={item.id === contestId} onClick={() => setContest(item.id)}>
-                    {item.shortName}{getSheet(state, juror, code, item.id) && <Check size={15} aria-label="Guardado" />}
+                  <button type="button" key={item.id} aria-pressed={item.id === contestId} onClick={() => selectContest(item.id)}>
+                    {item.id === "embajador" ? "Embajador Cultural" : item.shortName}
                   </button>
                 ))}
               </div>
             )}
-            <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
-              draft={drafts[key]} setDraft={updateDraft} locked={locked} />
           </section>
+          <div className="score-layout">
+            <aside className="panel delegation-picker">
+              <div className="panel-heading"><div><h2>{show ? "Presentaciones" : "Delegaciones"}</h2><p>Avance en {contest.name}</p></div></div>
+              {JORNADAS[day].levels.map((level) => (
+                <div className="delegation-level" key={level}>
+                  <h3 className="eyebrow">Nivel {level}</h3>
+                  {lineup.filter((item) => item.level === level).map((item) => {
+                    const draft = drafts[sheetKey(juror, item.code, contestId)];
+                    const saved = !draft && getSheet(state, juror, item.code, contestId);
+                    const status = draft ? draftStatus[draft.status] : saved ? "Guardada" : "Pendiente";
+                    return (
+                      <button type="button" key={item.code} aria-pressed={item.code === entry.code}
+                        onClick={() => { if (item.code !== entry.code) setCode(item.members[0].code); }}>
+                        <EntryFlags entry={item} />
+                        <span><strong>{item.country}</strong><small>{item.course}</small></span>
+                        <span className={saved ? "delegation-status delegation-saved" : "delegation-status"}>
+                          {saved && <Check size={14} aria-hidden="true" />}{status}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </aside>
+            <section className="panel score-card">
+              <div className="score-delegation">
+                <EntryFlags entry={entry} />
+                <div><h2>{entry.country}</h2><p>{entry.course} · Nivel {entry.level}</p></div>
+              </div>
+              <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
+                draft={drafts[key]} setDraft={updateDraft} locked={locked} />
+            </section>
+          </div>
         </div>
       ) : (
         <div className="panel-stack">
@@ -138,7 +154,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
                       return (
                         <button type="button" key={rubric.id} className={saved && !draft ? "review-saved" : ""}
                           aria-label={`${item.country}, ${rubric.name}: ${status}`}
-                          onClick={() => { setCode(item.members[0].code); setContest(rubric.id); navigate("score"); }}>
+                          onClick={() => { setCode(item.members[0].code); selectContest(rubric.id); navigate("score"); }}>
                           {saved && !draft ? <Check size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}
                           <span><strong>{rubric.shortName}</strong><small>{status}</small></span>
                         </button>

@@ -484,6 +484,28 @@ small { font-size: .86em; }
 .rules-jurors p { color: var(--muted); }
 .data-table thead .juror-column { min-width: 85px; white-space: normal; }
 
+.scoring-picker { padding: 0 16px 13px; }
+.scoring-picker .panel-heading { padding: 13px 0 10px; }
+.phase-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.phase-picker button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 56px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--navy-dark);
+  text-align: left;
+}
+.phase-picker button:hover { border-color: #a9b7d7; }
+.phase-picker button[aria-pressed="true"] { border-color: #8799c3; background: #edf2fd; box-shadow: inset 3px 0 var(--navy); }
+.phase-picker strong, .phase-picker small { display: block; }
+.phase-picker strong { font-size: 14px; font-weight: 850; }
+.phase-picker small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.rubric-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 9px; }
+.rubric-tabs button { justify-content: center; font-size: 12px; text-align: center; }
+
 .score-layout { display: grid; grid-template-columns: minmax(220px, .78fr) minmax(0, 2fr); align-items: start; gap: 16px; }
 .delegation-picker { padding-bottom: 10px; }
 .delegation-picker .panel-heading { padding-bottom: 11px; }
@@ -504,32 +526,13 @@ small { font-size: .86em; }
 
 .delegation-level button:hover { background: #f5f8fd; }
 .delegation-level button[aria-pressed="true"] { border-color: #b8c5e1; background: #edf2fc; color: var(--navy); }
-.delegation-count { color: var(--muted); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.delegation-status { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 10px; font-weight: 800; text-align: right; }
+.delegation-saved { color: #216a55; }
 .score-card { container-type: inline-size; }
 .score-delegation { display: flex; align-items: center; gap: 13px; padding: 16px 17px; }
 .score-delegation .country-flag { width: 48px; border-radius: 5px; }
 .score-delegation h2 { color: var(--navy-dark); font-size: 22px; font-weight: 850; line-height: 1.2; }
 .score-delegation p, .rubric-heading p { margin-top: 3px; color: var(--muted); font-size: 11px; }
-.phase-picker { display: flex; gap: 4px; margin: 0 17px; border-bottom: 1px solid var(--line); }
-.phase-picker button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.phase-picker button:hover { background: #f7f8fc; }
-.phase-picker button[aria-pressed="true"] { color: var(--navy); border-color: #435d9c; }
-.phase-picker button span { padding: 1px 5px; border-radius: 5px; background: #edf0f7; color: var(--muted); font-size: 10px; }
-.rubric-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 11px 17px 0; }
-.rubric-tabs button { justify-content: center; min-height: 40px; font-size: 11px; text-align: center; }
-.rubric-tabs button > svg { color: #1d775f; }
 .rubric { padding: 16px 17px; }
 .rubric-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
 .rubric-heading h3 { color: var(--navy-dark); font-size: 16px; font-weight: 850; line-height: 1.24; }
@@ -619,6 +622,9 @@ small { font-size: .86em; }
 }
 
 @media (max-width: 590px) {
+  .scoring-picker { padding-inline: 11px; }
+  .phase-picker { grid-template-columns: minmax(0, 1fr); }
+  .rubric-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .navigation { flex-wrap: wrap; overflow: visible; }
   .rules-rubrics { grid-template-columns: minmax(0, 1fr); }
   .sidebar { padding-bottom: 5px; }
@@ -671,9 +677,7 @@ small { font-size: .86em; }
 
 @container (max-width: 390px) {
   .score-delegation { padding-inline: 11px; }
-  .phase-picker, .rubric-tabs { margin-inline: 11px; }
   .rubric { padding-inline: 11px; }
-  .rubric-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
