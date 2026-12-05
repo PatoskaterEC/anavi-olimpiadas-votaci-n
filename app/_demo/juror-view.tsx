@@ -44,6 +44,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
   const key = sheetKey(juror, entry.code, contestId);
   const lineup = show ? showLineup : paradeLineup;
   const countOn = coverage.sheets.length;
+  const showSaved = coverage.sheets.filter((sheet) => sheet.contest === "show").length;
 
   function updateDraft(draft: Omit<Draft, "status"> | null, delay = 0) {
     update(juror, key, { delegation: entry.code, contest: contestId }, draft, delay);
@@ -72,22 +73,37 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
       {section === "score" ? (
         <div className="panel-stack">
           <section className="panel scoring-picker" aria-labelledby="scoring-picker-title">
-            <div className="panel-heading"><h2 id="scoring-picker-title">¿Qué quieres calificar?</h2></div>
+            <div className="panel-heading">
+              <h2 id="scoring-picker-title">¿Qué quieres calificar?</h2>
+              <p>Fichas guardadas en esta jornada</p>
+            </div>
             <div className="phase-picker" role="group" aria-labelledby="scoring-picker-title">
               <button type="button" aria-pressed={!show} onClick={() => selectContest(paradeContestId)}>
                 <span className="stat-icon stat-blue"><Flag size={19} aria-hidden="true" /></span>
-                <span><strong>Desfile</strong><small>Uniforme, Embajador Cultural, Pareja Deportiva y Pancarta</small></span>
+                <span className="phase-picker-copy">
+                  <strong>Desfile</strong>
+                  <small>Uniforme, Embajador Cultural, Pareja Deportiva y Pancarta</small>
+                  <ScoringProgress saved={countOn - showSaved} expected={coverage.perJuror - showLineup.length} />
+                </span>
               </button>
               <button type="button" aria-pressed={show} onClick={() => selectContest("show")}>
                 <span className="stat-icon stat-gold"><Sparkles size={19} aria-hidden="true" /></span>
-                <span><strong>Show Artístico</strong><small>Una ficha por presentación</small></span>
+                <span className="phase-picker-copy">
+                  <strong>Show Artístico</strong>
+                  <small>Una ficha por presentación</small>
+                  <ScoringProgress saved={showSaved} expected={showLineup.length} />
+                </span>
               </button>
             </div>
             {!show && (
               <div className="rubric-tabs" role="group" aria-label="Certamen del desfile">
                 {paradeContests.map((item) => (
                   <button type="button" key={item.id} aria-pressed={item.id === contestId} onClick={() => selectContest(item.id)}>
-                    {item.id === "embajador" ? "Embajador Cultural" : item.shortName}
+                    <span>{item.id === "embajador" ? "Embajador Cultural" : item.shortName}</span>
+                    <ScoringProgress
+                      saved={coverage.sheets.filter((sheet) => sheet.contest === item.id).length}
+                      expected={contestEntries(item.id, day).length}
+                    />
                   </button>
                 ))}
               </div>
@@ -168,6 +184,22 @@ export function JurorView({ state, juror, day, setDay, section, navigate, autosa
         </div>
       )}
     </>
+  );
+}
+
+function ScoringProgress({ saved, expected }: { saved: number; expected: number }) {
+  const complete = saved === expected;
+  return (
+    <span className="scoring-progress" data-complete={complete || undefined}>
+      <span className="sr-only">{saved} de {expected} fichas guardadas{complete ? ". Completo." : "."}</span>
+      <span className="scoring-progress-meter" aria-hidden="true">
+        <ProgressBar value={saved} max={expected} label="Fichas guardadas" />
+        <span className="scoring-progress-count">
+          {complete && <Check size={13} />}
+          {saved}/{expected}
+        </span>
+      </span>
+    </span>
   );
 }
 
