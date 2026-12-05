@@ -1,5 +1,18 @@
 import { Badge, ContestIcon, EntryFlags, PageIntro } from "./ui";
-import { CONTESTS, DAY_IDS, JOINT_SHOW, JORNADAS, JURORS, contestEntries, delegationsFor, maxScore, total } from "@/lib/anavi/event";
+import { CONTESTS, DAY_IDS, JOINT_SHOW, JORNADAS, JUROR_COUNT, contestEntries, delegationsFor, jurorsFor, maxScore, total, type DayId, type JurorId } from "@/lib/anavi/event";
+
+const jurorBios: Record<DayId, Partial<Record<JurorId, string>>> = {
+  primaria: {
+    "rafa-jackson": "Bailarín e imitador profesional de Michael Jackson, con una amplia trayectoria artística y presentaciones nacionales e internacionales. Ha compartido escenarios con reconocidos artistas y participado en importantes espectáculos de danza.",
+    "daniel-quinonez": "Licenciado en Danza, máster en Educación, artista y educador con 20 años de trayectoria. Director de la Escuela de Arte Danza y Sabor y docente del Conservatorio de Danza Raymond Maugé Thoniel.",
+    "hector-garzon": "Actor y director teatral ecuatoriano con una destacada trayectoria en televisión y teatro. Interpretó a Rosendo Vera en la serie Mis adorables entenados.",
+  },
+  secundaria: {
+    "rafa-jackson": "Bailarín e imitador profesional de Michael Jackson con experiencia en espectáculos y escenarios nacionales e internacionales.",
+    "hector-garzon": "Actor y director teatral ecuatoriano, recordado por su participación en Mis adorables entenados y numerosas producciones de la televisión nacional.",
+    "fabian-tapia": "Actor, cantante, bailarín y coreógrafo ecuatoriano. Ha participado en El Cholito, La pareja feliz y Los García. Su trayectoria combina la actuación, la música y la danza.",
+  },
+};
 
 const jornadas = DAY_IDS.map((id) => ({
   ...JORNADAS[id],
@@ -45,7 +58,7 @@ export function ScoringRules() {
                     <div key={criterion.name}><dt>{criterion.name}</dt><dd>0–{criterion.max} pts</dd></div>
                   ))}
                 </dl>
-                <Badge tone="info">{max} pts por jurado · {max * JURORS.length} pts entre los tres</Badge>
+                <Badge tone="info">{max} pts por jurado · {max * JUROR_COUNT} pts entre los tres</Badge>
                 <p><strong>Desempate, en orden:</strong> {contest.tieBreak.map((index) => contest.criteria[index].name).join(" → ")}.</p>
                 {contest.note && <p>{contest.note}</p>}
                 {contest.id === "embajador" && <p>Participa un padre, madre o representante cultural. El 40 % de matrícula anunciado no se asigna automáticamente; faltan definir el beneficiario y la vigencia.</p>}
@@ -65,6 +78,25 @@ export function ScoringRules() {
           <li><strong>Cierre y validación.</strong> Cada jurado confirma su hoja completa. Coordinación verifica las tres hojas y cierra la jornada. El guion de premiación solo se habilita cuando Coordinación valida los ganadores.</li>
         </ol>
       </section>
+      <section aria-labelledby="rules-jurors">
+        <h2 id="rules-jurors">Jurados por jornada</h2>
+        <p>Cada resultado suma únicamente las calificaciones de los tres jurados asignados a esa jornada.</p>
+        <div className="rules-rubrics">
+          {DAY_IDS.map((day) => (
+            <article className="panel rules-card" key={day}>
+              <h3>{JORNADAS[day].name}</h3>
+              <ul className="rules-jurors">
+                {jurorsFor(day).map((juror) => (
+                  <li key={juror.id}>
+                    <strong>{juror.name}</strong>
+                    <p>{jurorBios[day][juror.id]}</p>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
       <section aria-labelledby="rules-days">
         <h2 id="rules-days">Jornadas y delegaciones</h2>
         <p>Los cursos unificados como una delegación se califican juntos. Las delegaciones se agrupan en estos niveles:</p>
@@ -72,7 +104,7 @@ export function ScoringRules() {
           {jornadas.map(({ id, name, levels, delegations, sheets }) => (
             <article className="panel rules-card" key={id}>
               <h3>{name}</h3>
-              <Badge tone="info">{sheets} fichas por jurado · {sheets * JURORS.length} en total</Badge>
+              <Badge tone="info">{sheets} fichas por jurado · {sheets * JUROR_COUNT} en total</Badge>
               {levels.map((level) => (
                 <div key={level}>
                   <h4 className="eyebrow">Nivel {level}</h4>

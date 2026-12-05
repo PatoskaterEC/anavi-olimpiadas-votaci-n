@@ -2,9 +2,10 @@ import {
   CONTESTS,
   DAY_IDS,
   DEMO_SCHEMA_VERSION,
-  JURORS,
+  JUROR_COUNT,
   contestEntries,
   delegationsFor,
+  jurorsFor,
   maxScore,
   sheetKey,
   type Contest,
@@ -31,7 +32,7 @@ function sampleScores(contest: Contest, contestIndex: number, delegationIndex: n
   const max = maxScore(contest);
   const order = (delegationIndex * 3 + contestIndex * 2) % 7;
   const combined = contest.id === "show" ? 58 - order * 3 : 29 - order * 2;
-  const target = Math.floor(combined / JURORS.length) + Number(jurorIndex < combined % JURORS.length);
+  const target = Math.floor(combined / JUROR_COUNT) + Number(jurorIndex < combined % JUROR_COUNT);
   const scores = contest.criteria.map((criterion) => criterion.max);
   for (let point = 0; point < max - target; point++) {
     const index = (point + delegationIndex + jurorIndex) % scores.length;
@@ -43,11 +44,12 @@ function sampleScores(contest: Contest, contestIndex: number, delegationIndex: n
 function sampleSheets(day: DayId, at: string, version: number, partial: boolean) {
   const sheets: Record<string, Sheet> = {};
   const delegations = delegationsFor(day);
+  const panel = jurorsFor(day);
   CONTESTS.forEach((contest, contestIndex) => {
     contestEntries(contest.id, day).forEach(({ code, members }, entryIndex, entries) => {
       const delegationIndex = delegations.findIndex((delegation) => delegation === members[0]);
       const position = (entryIndex + entries.length - 1) % entries.length;
-      JURORS.forEach(({ id }, jurorIndex) => {
+      panel.forEach(({ id }, jurorIndex) => {
         if (partial && position >= sampleLimits[day][jurorIndex][contestIndex]) return;
         const savedAt = partial
           ? new Date(Date.parse(at) - (35 - delegationIndex * 4 + jurorIndex * 3 - contestIndex) * 60_000).toISOString()
@@ -78,7 +80,7 @@ export function initialDemo(): DemoState {
     revision: 0,
     sheets: Object.assign({}, ...DAY_IDS.map((day) => sampleSheets(day, at, 0, true))),
     days: {
-      primaria: { ...emptyDay(), confirmed: { "jurado-3": new Date(now.getTime() - 120_000).toISOString() } },
+      primaria: { ...emptyDay(), confirmed: { "hector-garzon": new Date(now.getTime() - 120_000).toISOString() } },
       secundaria: emptyDay(),
     },
     audit: [{ id: 0, day: "primaria", actor: "admin", at, detail: "Se cargaron fichas de ejemplo para ambas jornadas." }],

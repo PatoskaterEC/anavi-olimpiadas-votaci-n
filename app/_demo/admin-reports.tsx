@@ -1,9 +1,10 @@
 import { ArrowDownToLine, Clock3, FileSpreadsheet, LockKeyhole, Printer, ShieldCheck, Trophy } from "lucide-react";
-import { JORNADAS, JURORS, actorName, maxScore, total, type DayId, type DemoState } from "@/lib/anavi/event";
+import { JORNADAS, actorName, jurorsFor, maxScore, total, type DayId, type DemoState } from "@/lib/anavi/event";
 import type { ResultGroup } from "@/lib/anavi/results";
 import { Badge, EntryFlags, stamp } from "./ui";
 
 export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup[]) {
+  const panel = jurorsFor(day);
   const headers = [
     "Jornada", "Nivel", "Delegación", "Código", "Curso", "Certamen", "Ámbito", "Jurado",
     "Criterio 1", "Puntos 1", "Criterio 2", "Puntos 2", "Criterio 3", "Puntos 3", "Criterio 4", "Puntos 4",
@@ -20,8 +21,8 @@ export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup
       const status = !group.complete ? "Incompleto" : !group.winner ? "Empate pendiente" : state.days[day].validatedAt ? "Validado" : "Provisional";
       return [
         JORNADAS[day].name, entry.level, entry.country, entry.code, entry.course,
-        group.contest.name, group.label, JURORS[index].name, ...criteria,
-        sheet ? total(sheet.scores) : "", max, row.sheets.some(Boolean) ? row.sum : "", max * JURORS.length,
+        group.contest.name, group.label, panel[index].name, ...criteria,
+        sheet ? total(sheet.scores) : "", max, row.sheets.some(Boolean) ? row.sum : "", max * panel.length,
         sheet ? "Guardada" : "Pendiente", status, sheet?.savedAt ?? "",
       ];
     })));

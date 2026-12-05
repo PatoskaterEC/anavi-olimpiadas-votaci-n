@@ -1,7 +1,7 @@
 import { ArrowRight, Check, ClipboardCheck, LockKeyhole, Save, Sparkles } from "lucide-react";
 import { useState } from "react";
 import {
-  CONTESTS, JORNADAS, actorName, contestEntries, dayCoverage, getSheet, maxScore, sheetKey, total,
+  CONTESTS, JORNADAS, actorName, contestEntries, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
   type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
 import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp, type Actions } from "./ui";
@@ -58,7 +58,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
         <PageIntro eyebrow={actorName(juror)} title="Mi avance" description="Revisa las fichas guardadas y confirma tu hoja digital cuando esté completa." />
       )}
       <div className="section-toolbar">
-        <DayPicker day={day} onChange={setDay} />
+        <DayPicker day={day} onChange={setDay} days={jurorDays(juror)} />
         {section === "score" && (
           <button type="button" className="button button-secondary" onClick={() => navigate("progress")}>
             <ClipboardCheck size={18} aria-hidden="true" /> Mi avance <span className="button-count">{countOn}/{coverage.perJuror}</span>

@@ -3,7 +3,7 @@ import {
   RotateCcw, ShieldCheck, Sparkles, Trophy, UsersRound, type LucideIcon,
 } from "lucide-react";
 import {
-  CONTESTS, JORNADAS, JURORS, contestEntries, dayCoverage, total,
+  CONTESTS, JORNADAS, JUROR_COUNT, contestEntries, dayCoverage, total,
   type ContestId, type DayId, type DemoState,
 } from "@/lib/anavi/event";
 import { resultGroups, type ResultGroup } from "@/lib/anavi/results";
@@ -57,7 +57,7 @@ export function AdminView({
             <Stat icon={ClipboardList} tone="blue" label="Fichas registradas" value={coverage.sheets.length}
               max={coverage.expected} detail={`${Math.round(coverage.sheets.length / coverage.expected * 100)} % de la jornada`} progress />
             <Stat icon={UsersRound} tone="teal" label="Hojas confirmadas" value={coverage.confirmed}
-              max={JURORS.length} detail="Jurados que enviaron su hoja" />
+              max={coverage.jurors.length} detail="Jurados que enviaron su hoja" />
             <Stat icon={FlagIcon} tone="violet" label="Delegaciones" value={coverage.delegations.length}
               detail={`Niveles ${JORNADAS[day].levels.join(" y ")}`} />
             <Stat icon={Trophy} tone="gold" label="Reconocimientos" value={groups.length}
@@ -101,7 +101,7 @@ function Stat({ icon: Icon, tone, label, value, max, detail, progress }: {
 function ContestCoverage({ coverage, eventCount, onSelect }: {
   coverage: Coverage; eventCount: number; onSelect: (contest: ContestId) => void;
 }) {
-  const eventExpected = total(CONTESTS.map(({ id }) => contestEntries(id).length)) * JURORS.length;
+  const eventExpected = total(CONTESTS.map(({ id }) => contestEntries(id).length)) * JUROR_COUNT;
   return (
     <section className="panel contest-coverage">
       <div className="panel-heading">
@@ -112,7 +112,7 @@ function ContestCoverage({ coverage, eventCount, onSelect }: {
         <div className="coverage-header"><span>Certamen</span><span>Fichas guardadas</span></div>
         {CONTESTS.map((contest) => {
           const count = coverage.sheets.filter((sheet) => sheet.contest === contest.id).length;
-          const expected = coverage.cards.filter(({ contests }) => contests.includes(contest)).length * JURORS.length;
+          const expected = coverage.cards.filter(({ contests }) => contests.includes(contest)).length * coverage.jurors.length;
           return (
             <button type="button" className="coverage-row" key={contest.id}
               aria-label={`Ver resultados de ${contest.name}`} onClick={() => onSelect(contest.id)}>
@@ -142,9 +142,9 @@ function JurorCoverage({ day, coverage, closed, busy, ask }: Actions & { day: Da
     <section className="panel juror-coverage">
       <div className="panel-heading"><div><h2>Hojas de jurados</h2><p>Una hoja digital por jurado.</p></div></div>
       <ul className="juror-list">
-        {coverage.jurors.map((juror, index) => (
+        {coverage.jurors.map((juror) => (
           <li key={juror.id} className="juror-coverage-row">
-            <span className="juror-avatar" aria-hidden="true">J{index + 1}</span>
+            <span className="juror-avatar" aria-hidden="true">{juror.initials}</span>
             <span className="juror-coverage-name">
               <strong>{juror.name}</strong>
               <small>{juror.count} / {coverage.perJuror} fichas{juror.confirmedAt && ` · ${stamp(juror.confirmedAt)}`}</small>
@@ -187,10 +187,10 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
       <div className="workflow-body">
         {!closedAt ? (
           <>
-            <p>{coverage.confirmed === JURORS.length
+            <p>{coverage.confirmed === coverage.jurors.length
               ? "Las tres hojas están confirmadas. Ya puedes cerrar la jornada."
               : "Las tres hojas deben estar completas y confirmadas para cerrar la jornada."}</p>
-            <button className="button button-primary" type="button" disabled={busy || coverage.confirmed !== JURORS.length}
+            <button className="button button-primary" type="button" disabled={busy || coverage.confirmed !== coverage.jurors.length}
               onClick={() => ask({
                 title: `¿Cerrar la jornada de ${JORNADAS[day].name}?`,
                 description: "Se bloqueará la edición de las calificaciones. Después podrás revisar y validar los ganadores.",
@@ -266,7 +266,7 @@ function DelegationList({ day, coverage }: { day: DayId; coverage: Coverage }) {
                 <tbody>
                   {coverage.cards.filter(({ entry }) => entry.level === level).map(({ entry, contests }) => {
                     const count = coverage.sheets.filter((sheet) => sheet.delegation === entry.code).length;
-                    const max = contests.length * JURORS.length;
+                    const max = contests.length * coverage.jurors.length;
                     return (
                       <tr key={entry.code}>
                         <th scope="row"><span className="table-country"><EntryFlags entry={entry} /> {entry.country}

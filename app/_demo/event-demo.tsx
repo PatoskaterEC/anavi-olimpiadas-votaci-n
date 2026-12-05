@@ -7,7 +7,7 @@ import {
   Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
-import { actorName, isJuror, JURORS, type Actor, type ContestId, type DayId, type DemoAction, type DemoState } from "@/lib/anavi/event";
+import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
 import { JurorView } from "./juror-view";
 import { ScoringRules } from "./scoring-rules";
@@ -57,7 +57,7 @@ async function requestState(actor: Actor, options: RequestInit = {}): Promise<De
 
 export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const actor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
-  const [day, setDay] = useState<DayId>("primaria");
+  const [preferredDay, setDay] = useState<DayId>("primaria");
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
   const [showRules, setShowRules] = useState(false);
   const [contest, setContest] = useState<ContestId>("uniforme");
@@ -70,6 +70,8 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const pending = useRef(false);
 
   const isAdmin = actor === "admin";
+  const availableDays = isAdmin ? DAY_IDS : jurorDays(actor);
+  const day = availableDays.includes(preferredDay) ? preferredDay : availableDays[0];
   const links = isAdmin ? adminLinks : jurorLinks;
   const section = selection?.actor === actor ? selection.section : links[0].id;
   const activeSection = showRules ? rulesLink.id : section;
@@ -134,6 +136,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
     const url = new URL(window.location.href);
     url.searchParams.set("vista", next);
     window.history.replaceState(null, "", url);
+    setDay(day);
     setSelection(undefined);
     setNotice(null);
     window.dispatchEvent(new Event(viewChanged));
@@ -206,7 +209,14 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               <select aria-label="Cambiar vista de demo" value={actor}
                 onChange={(event) => changeView(event.target.value as Actor)} disabled={busy}>
                 <option value="admin">Administrador</option>
-                {JURORS.map((juror) => <option key={juror.id} value={juror.id}>{juror.name}</option>)}
+                {JURORS.map((juror) => {
+                  const days = jurorDays(juror.id);
+                  return (
+                    <option key={juror.id} value={juror.id}>
+                      {juror.name}{days.length === 1 && ` · ${JORNADAS[days[0]].name}`}
+                    </option>
+                  );
+                })}
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </div>

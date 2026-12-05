@@ -1,12 +1,12 @@
 import {
   CONTESTS,
   JOINT_SHOW,
-  JURORS,
   actorName,
   contestEntries,
   dayCoverage,
   isDay,
   isJuror,
+  jurorDays,
   sheetKey,
   total,
   type Actor,
@@ -36,6 +36,7 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
     throw new DemoError(`Recarga la demo y abre la ficha de Show Artístico de ${JOINT_SHOW.country}.`, 409);
   }
   if (!entry) throw new DemoError("Selecciona una participación válida para este certamen.");
+  if (!jurorDays(juror).includes(entry.day)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
 
   const { scores } = input;
   if (!Array.isArray(scores) || scores.length !== contest.criteria.length ||
@@ -67,6 +68,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
   const day = state.days[id];
   const coverage = dayCoverage(state, id);
   if (input.type === "confirm-sheet" && isJuror(actor)) {
+    if (!jurorDays(actor).includes(id)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
     if (day.confirmed[actor]) return false;
     if (day.closedAt) throw new DemoError("Coordinación cerró las calificaciones de esta jornada.", 409);
     if (coverage.jurors.find((juror) => juror.id === actor)?.count !== coverage.perJuror) {
@@ -86,6 +88,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
     }
     case "reopen-sheet": {
       if (!isJuror(input.juror)) throw new DemoError("Selecciona un jurado válido.");
+      if (!jurorDays(input.juror).includes(id)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
       if (day.closedAt) throw new DemoError("Reabre la jornada antes de habilitar una hoja individual.", 409);
       if (!day.confirmed[input.juror]) return false;
       delete day.confirmed[input.juror];
@@ -93,7 +96,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
     }
     case "close-day": {
       if (day.closedAt) return false;
-      if (coverage.sheets.length !== coverage.expected || coverage.confirmed !== JURORS.length) {
+      if (coverage.sheets.length !== coverage.expected || coverage.confirmed !== coverage.jurors.length) {
         throw new DemoError("Para cerrar la jornada, los tres jurados deben completar y confirmar sus hojas.", 409);
       }
       day.closedAt = at;

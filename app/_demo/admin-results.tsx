@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronDown, Medal, Trophy } from "lucide-react";
-import { CONTESTS, JURORS, maxScore, total, type ContestId, type DayId, type DayState } from "@/lib/anavi/event";
+import { CONTESTS, jurorsFor, maxScore, total, type ContestId, type DayId, type DayState } from "@/lib/anavi/event";
 import { compareResults, type ResultGroup } from "@/lib/anavi/results";
 import { Badge, ContestIcon, EntryFlags, type Actions } from "./ui";
 
@@ -33,6 +33,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
 }) {
   const { contest, rows, winner, tieCriterion, resolution } = group;
   const max = maxScore(contest);
+  const panel = jurorsFor(day);
   const tied = group.tied.length > 1;
   const validated = Boolean(dayState.validatedAt);
   const title = !group.complete ? "Incompleto" : !winner ? "Empate pendiente" : validated ? "Validado" : "Provisional";
@@ -78,8 +79,8 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
         <table className="data-table result-table">
           <thead>
             <tr><th>Pos.</th><th>{rowLabel}</th>
-              {JURORS.map((juror) => <th key={juror.id} className="numeric">{juror.name}</th>)}
-              <th className="numeric">Total / {max * JURORS.length}</th>
+              {panel.map((juror) => <th key={juror.id} scope="col" className="numeric juror-column">{juror.name}</th>)}
+              <th className="numeric">Total / {max * panel.length}</th>
             </tr>
           </thead>
           <tbody>
@@ -93,7 +94,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
                     {row.entry.members.length > 1 && <small>Show conjunto</small>}
                     {validated && winner === row && <Medal size={17} aria-label="Ganador" />}
                   </span></th>
-                  {row.sheets.map((sheet, index) => <td className="numeric" key={JURORS[index].id}>{sheet ? total(sheet.scores) : "—"}</td>)}
+                  {row.sheets.map((sheet, index) => <td className="numeric" key={panel[index].id}>{sheet ? total(sheet.scores) : "—"}</td>)}
                   <td className="numeric"><strong>{row.sheets.some(Boolean) ? row.sum : "—"}</strong></td>
                 </tr>
               );

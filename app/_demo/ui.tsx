@@ -47,12 +47,12 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   );
 }
 
-export function DayPicker({ day, onChange }: { day: DayId; onChange: (day: DayId) => void }) {
+export function DayPicker({ day, onChange, days = DAY_IDS }: { day: DayId; onChange: (day: DayId) => void; days?: DayId[] }) {
   return (
     <div className="day-picker">
       <span className="eyebrow">Jornada</span>
       <div className="segments" role="group" aria-label="Jornada">
-        {DAY_IDS.map((id) => (
+        {days.map((id) => (
           <button type="button" key={id} aria-pressed={day === id} onClick={() => onChange(id)}>
             {JORNADAS[id].name}
           </button>

@@ -196,6 +196,7 @@ small { font-size: .86em; }
 }
 
 .role-picker select:hover { background: #f5f7fc; }
+.role-picker select { max-width: min(265px, 52vw); overflow: hidden; text-overflow: ellipsis; }
 .content { max-width: 1510px; margin: 0 auto; padding: 25px clamp(20px, 2.5vw, 40px) 38px; }
 
 .track-banner {
@@ -485,6 +486,9 @@ small { font-size: .86em; }
 .rules-card dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .rules-card dd { color: var(--muted); white-space: nowrap; }
 .rules-delegations { display: grid; gap: 5px; margin-top: 4px; }
+.rules-jurors { display: grid; gap: 10px; }
+.rules-jurors p { color: var(--muted); }
+.data-table thead .juror-column { min-width: 85px; white-space: normal; }
 
 .score-layout { display: grid; grid-template-columns: minmax(220px, .78fr) minmax(0, 2fr); align-items: start; gap: 16px; }
 .delegation-picker { padding-bottom: 10px; }

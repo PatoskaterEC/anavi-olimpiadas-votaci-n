@@ -3,13 +3,14 @@ import { migrateDemoState } from "./migration";
 import { applyDemoAction } from "./mutations";
 import { initialDemo } from "./sample";
 
-export const BROWSER_DEMO_KEY = "anavi-olimpiadas-demo-v2";
-const PREVIOUS_DEMO_KEY = "anavi-olimpiadas-demo-v1";
+export const BROWSER_DEMO_KEY = "anavi-olimpiadas-demo-v3";
 
 function readBrowserState() {
   try {
     const current = window.localStorage.getItem(BROWSER_DEMO_KEY);
-    const json = current ?? window.localStorage.getItem(PREVIOUS_DEMO_KEY);
+    const json = current
+      ?? window.localStorage.getItem("anavi-olimpiadas-demo-v2")
+      ?? window.localStorage.getItem("anavi-olimpiadas-demo-v1");
     const state: DemoState = json === null ? initialDemo() : JSON.parse(json);
     return { state, firstLoad: current === null };
   } catch {
