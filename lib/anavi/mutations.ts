@@ -52,11 +52,11 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
   }
   const points = scores.filter((score): score is number => score !== null);
   const complete = points.length === scores.length;
-  if (!complete && !previous) throw new DemoError("Puntúa todos los criterios para guardar la ficha por primera vez.");
   if (previous?.scores.every((score, index) => score === scores[index])) return false;
   if ((previous?.version ?? null) !== input.version) {
     throw new DemoError("La ficha cambió en otro dispositivo. Descarta el borrador y revisa los puntos guardados.", 409);
   }
+  if (!previous && points.length === 0) return false;
   const sheet = {
     juror,
     delegation: entry.code,
@@ -68,9 +68,10 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
   if (!complete) {
     (state.incompleteSheets ??= {})[key] = { ...sheet, scores };
     delete state.sheets[key];
-    return record(state, juror, entry.day, at, previousComplete
+    const detail = previousComplete
       ? `Dejó incompleta la ficha de ${target}. Ya no cuenta en los resultados.`
-      : `Actualizó la ficha incompleta de ${target}.`);
+      : `Guardó puntajes en la ficha incompleta de ${target}.`;
+    return record(state, juror, entry.day, at, detail);
   }
   state.sheets[key] = { ...sheet, scores: points };
   if (state.incompleteSheets) delete state.incompleteSheets[key];

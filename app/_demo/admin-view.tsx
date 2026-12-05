@@ -53,11 +53,11 @@ export function AdminView({
       {section === "overview" && (
         <>
           <div className="stats-grid">
-            <Stat icon={ClipboardList} tone="blue" label="Fichas registradas" value={coverage.sheets.length}
+            <Stat icon={ClipboardList} tone="blue" label="Fichas completas" value={coverage.sheets.length}
               max={coverage.expected} detail={coverage.expected ? `${Math.round(coverage.sheets.length / coverage.expected * 100)} % de la jornada` : "Sin jurados asignados"} progress />
             <Stat icon={UsersRound} tone="teal" label="Jurados al día"
               value={coverage.jurors.filter((juror) => juror.count === coverage.perJuror).length}
-              max={coverage.jurors.length} detail="Con todas sus fichas guardadas" />
+              max={coverage.jurors.length} detail="Con todas sus fichas completas" />
             <Stat icon={FlagIcon} tone="violet" label="Delegaciones" value={coverage.delegations.length}
               detail={`Niveles ${JORNADAS[day].levels.join(" y ")}`} />
             <Stat icon={Trophy} tone="gold" label="Reconocimientos" value={groups.length}
@@ -107,11 +107,11 @@ function ContestCoverage({ state, coverage, onSelect }: {
   return (
     <section className="panel contest-coverage">
       <div className="panel-heading">
-        <div><h2>Avance por certamen</h2><p>Fichas guardadas por los jurados asignados.</p></div>
+        <div><h2>Avance por certamen</h2><p>Fichas completas de los jurados asignados.</p></div>
         <span className="panel-kicker">{contests.length} certámenes</span>
       </div>
       <div className="coverage-table">
-        <div className="coverage-header"><span>Certamen</span><span>Fichas guardadas</span></div>
+        <div className="coverage-header"><span>Certamen</span><span>Fichas completas</span></div>
         {contests.map((contest) => {
           const count = coverage.sheets.filter((sheet) => sheet.contest === contest.id).length;
           const expected = coverage.cards.filter(({ contests }) => contests.includes(contest)).length * coverage.jurors.length;
@@ -142,7 +142,7 @@ function ContestCoverage({ state, coverage, onSelect }: {
 function JurorCoverage({ coverage }: { coverage: Coverage }) {
   return (
     <section className="panel juror-coverage">
-      <div className="panel-heading"><div><h2>Avance de jurados</h2><p>Fichas guardadas por cada jurado.</p></div></div>
+      <div className="panel-heading"><div><h2>Avance de jurados</h2><p>Fichas completas de cada jurado.</p></div></div>
       <ul className="juror-list">
         {coverage.jurors.map((juror) => (
           <li key={juror.id} className="juror-coverage-row">
@@ -253,7 +253,7 @@ function DelegationList({ day, coverage }: { day: DayId; coverage: Coverage }) {
             </div>
             <div className="table-scroll">
               <table className="data-table">
-                <thead><tr><th>Participante</th><th>Código</th><th>Curso</th><th>Fichas registradas</th></tr></thead>
+                <thead><tr><th>Participante</th><th>Código</th><th>Curso</th><th>Fichas completas</th></tr></thead>
                 <tbody>
                   {coverage.cards.filter(({ entry }) => entry.level === level).map(({ entry, contests }) => {
                     const count = coverage.sheets.filter((sheet) => sheet.delegation === entry.code).length;

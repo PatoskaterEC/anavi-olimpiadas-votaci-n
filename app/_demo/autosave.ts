@@ -4,7 +4,7 @@ import { type JurorId, type SaveAction } from "@/lib/anavi/event";
 export type Draft = {
   scores: (number | null)[];
   version: SaveAction["version"];
-  status: "incomplete" | "queued" | "saving" | "failed";
+  status: "queued" | "saving" | "failed";
   error?: string;
 };
 
@@ -47,8 +47,8 @@ export function useAutosave(save: (juror: JurorId, action: SaveAction) => Promis
       return;
     }
     const { scores, version } = draft;
-    if (version === null && scores.some((score) => score === null)) {
-      replace(scores.every((score) => score === null) ? null : { ...draft, status: "incomplete" });
+    if (version === null && scores.every((score) => score === null)) {
+      replace(null);
       return;
     }
 

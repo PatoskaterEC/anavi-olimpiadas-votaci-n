@@ -94,7 +94,7 @@ export function AdminJurors() {
           </section>
         )}
         <section className="panel juror-coverage">
-          <div className="panel-heading"><div><h2>Jurados registrados</h2><p>Las jornadas se pueden reasignar hasta que se guarde su primera ficha o se bloquee la edición.</p></div></div>
+          <div className="panel-heading"><div><h2>Jurados registrados</h2><p>Las jornadas se pueden reasignar hasta que se guarde el primer puntaje de la jornada o se bloquee la edición.</p></div></div>
           {jurors ? (
             <ul className="juror-list">
               {jurors.map((juror) => (

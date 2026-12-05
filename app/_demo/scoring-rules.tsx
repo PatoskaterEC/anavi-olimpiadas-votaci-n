@@ -54,7 +54,7 @@ export function ScoringRules({ state }: { state?: DemoState }) {
       <div className="rules-quick">
         <section className="rules-note rules-note-score">
           <ClipboardCheck size={20} aria-hidden="true" />
-          <div><h2>La ficha se guarda al completarla</h2><p>Asigna puntos enteros en cada criterio. Solo las fichas completas cuentan en los resultados.</p></div>
+          <div><h2>Cada puntaje se guarda al marcarlo</h2><p>Puedes retomar una ficha después. Solo las fichas con todos los criterios calificados cuentan en los resultados.</p></div>
         </section>
         {jointShows.map((entry) => (
           <section className="rules-note rules-note-show" key={entry.code}>

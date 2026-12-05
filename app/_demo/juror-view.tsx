@@ -8,7 +8,7 @@ import type { Draft, useAutosave } from "./autosave";
 import { criterionGuidance } from "./criterion-guidance";
 import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, stamp } from "./ui";
 
-const draftStatus = { incomplete: "Faltan criterios", queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
+const draftStatus = { queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
 const contestLabel = (contest: Contest) => contest.id === "embajador" ? "Embajador Cultural" : contest.shortName;
 
 export type ScoringSelection = {
@@ -78,7 +78,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
         <section className="panel scoring-picker" aria-labelledby="scoring-picker-title">
           <div className="panel-heading">
             <h2 id="scoring-picker-title">¿Qué quieres calificar?</h2>
-            <p>Fichas guardadas en esta jornada</p>
+            <p>Fichas completas en esta jornada</p>
           </div>
           <div className="phase-picker" role="group" aria-labelledby="scoring-picker-title">
             <button type="button" aria-pressed={!show} onClick={() => selectContest(paradeContestId)}>
@@ -165,9 +165,9 @@ function ScoringProgress({ saved, expected }: { saved: number; expected: number 
   const complete = saved === expected;
   return (
     <span className="scoring-progress" data-complete={complete || undefined}>
-      <span className="sr-only">{saved} de {expected} fichas guardadas{complete ? ". Completo." : "."}</span>
+      <span className="sr-only">{saved} de {expected} fichas completas{complete ? ". Completo." : "."}</span>
       <span className="scoring-progress-meter" aria-hidden="true">
-        <ProgressBar value={saved} max={expected} label="Fichas guardadas" />
+        <ProgressBar value={saved} max={expected} label="Fichas completas" />
         <span className="scoring-progress-count">
           {complete && <Check size={13} />}
           {saved}/{expected}
@@ -208,7 +208,7 @@ function ScoreEditor({
       setDraft(null);
       return;
     }
-    setDraft({ scores: next, version: stored?.version ?? null }, stored && !removing ? 450 : 0);
+    setDraft({ scores: next, version: stored?.version ?? null }, removing ? 0 : 300);
   }
 
   return (
@@ -220,7 +220,7 @@ function ScoreEditor({
       </div>
       {contest.note && <p className="rubric-note">{contest.note}</p>}
       {entry.members.length > 1 && <p className="rubric-note">Califica la presentación en conjunto. Esta ficha cuenta una sola vez para ambos cursos.</p>}
-      {!locked && <p className="score-hint">Toca de nuevo un número marcado para quitarlo.</p>}
+      {!locked && <p className="score-hint">Los puntajes se guardan al marcarlos. Toca de nuevo un número marcado para quitarlo.</p>}
       <div className="criteria">
         {contest.criteria.map((criterion, index) => {
           const description = criterionGuidance[contest.id]?.[criterion.name];
@@ -252,7 +252,6 @@ function ScoreEditor({
           {stored && <small>Último guardado: <time dateTime={stored.savedAt}>{stamp(stored.savedAt)}</time></small>}
         </div>
         <div className="rubric-actions">
-          {!locked && !draft && !stored && <small>Se guarda al completar todos los criterios.</small>}
           {!locked && !stale && draft?.status === "failed" && (
             <button type="button" className="button button-secondary"
               onClick={() => setDraft({ scores: draft.scores, version: draft.version })}>Reintentar guardado</button>
