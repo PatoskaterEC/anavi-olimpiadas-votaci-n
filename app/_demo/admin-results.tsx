@@ -1,7 +1,7 @@
 import { AlertTriangle, ChevronDown, Medal, Trophy } from "lucide-react";
 import { CONTESTS, JURORS, maxScore, total, type ContestId, type DayId, type DayState } from "@/lib/anavi/event";
 import { compareResults, type ResultGroup } from "@/lib/anavi/results";
-import { Badge, ContestIcon, Flag, type Actions } from "./ui";
+import { Badge, ContestIcon, EntryFlags, type Actions } from "./ui";
 
 export function AdminResults({
   day, dayState, groups, contest, setContest, busy, perform,
@@ -37,10 +37,15 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
   const validated = Boolean(dayState.validatedAt);
   const title = !group.complete ? "Incompleto" : !winner ? "Empate pendiente" : validated ? "Validado" : "Provisional";
   const criterionIndex = contest.criteria.findIndex((criterion) => criterion.name === tieCriterion);
+  const rowLabel = contest.id === "show" ? "Presentación" : "Delegación";
   return (
     <section className="panel result-card">
       <div className="panel-heading">
-        <div><p className="eyebrow">Por {contest.scope} · {group.label}</p><h2>{contest.name}</h2></div>
+        <div>
+          <p className="eyebrow">Por {contest.scope} · {group.label}</p>
+          <h2>{contest.name}</h2>
+          {contest.scope === "jornada" && <p>Un solo ganador entre las {rows.length} delegaciones de {group.label}.</p>}
+        </div>
         <Badge tone={!group.complete || !winner ? "waiting" : validated ? "good" : "info"}>{title}</Badge>
       </div>
       {!group.complete ? (
@@ -52,9 +57,9 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
         <div className={`result-callout ${validated ? "callout-good" : "callout-info"}`}>
           <Trophy size={20} aria-hidden="true" />
           <div>
-            <p>{validated ? "Ganador: " : "Líder provisional: "}<strong>{winner.delegation.country}</strong> · {winner.sum} pts</p>
+            <p>{validated ? "Ganador: " : "Líder provisional: "}<strong>{winner.entry.country}</strong> · {winner.sum} pts</p>
             {tieCriterion && (
-              <small>Desempate por {tieCriterion}: {winner.criteria[criterionIndex]} puntos frente a {rows[1].criteria[criterionIndex]} de {rows[1].delegation.country}.</small>
+              <small>Desempate por {tieCriterion}: {winner.criteria[criterionIndex]} puntos frente a {rows[1].criteria[criterionIndex]} de {rows[1].entry.country}.</small>
             )}
             {resolution && <small>Decisión de Coordinación: {resolution.reason}</small>}
           </div>
@@ -64,7 +69,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
           <AlertTriangle size={19} aria-hidden="true" />
           <div>
             <strong>Empate pendiente de resolución</strong>
-            <p>{group.tied.map(({ delegation }) => delegation.country).join(", ")} igualan en puntos y criterios de desempate.</p>
+            <p>{group.tied.map(({ entry }) => entry.country).join(", ")} igualan en puntos y criterios de desempate.</p>
             {!dayState.closedAt && <small>Cierra la jornada para registrar una decisión.</small>}
           </div>
         </div>
@@ -72,7 +77,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
       <div className="table-scroll">
         <table className="data-table result-table">
           <thead>
-            <tr><th>Pos.</th><th>Delegación</th>
+            <tr><th>Pos.</th><th>{rowLabel}</th>
               {JURORS.map((juror) => <th key={juror.id} className="numeric">{juror.name}</th>)}
               <th className="numeric">Total / {max * JURORS.length}</th>
             </tr>
@@ -81,10 +86,11 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
             {rows.map((row) => {
               const rank = group.complete ? rows.findIndex((candidate) => compareResults(contest, candidate, row) === 0) + 1 : null;
               return (
-                <tr key={row.delegation.code} className={winner === row ? "winner-row" : ""}>
+                <tr key={row.entry.code} className={winner === row ? "winner-row" : ""}>
                   <td>{rank ?? "—"}</td>
-                  <th scope="row"><span className="table-country"><Flag delegation={row.delegation} /> {row.delegation.country}
-                    {contest.scope === "jornada" && <small>N{row.delegation.level}</small>}
+                  <th scope="row"><span className="table-country"><EntryFlags entry={row.entry} /> {row.entry.country}
+                    {contest.scope === "jornada" && <small>N{row.entry.level}</small>}
+                    {row.entry.members.length > 1 && <small>Show conjunto</small>}
                     {validated && winner === row && <Medal size={17} aria-label="Ganador" />}
                   </span></th>
                   {row.sheets.map((sheet, index) => <td className="numeric" key={JURORS[index].id}>{sheet ? total(sheet.scores) : "—"}</td>)}
@@ -99,11 +105,11 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
         <summary><ChevronDown size={16} aria-hidden="true" /> Criterios de desempate y sumas</summary>
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th>Delegación</th>{contest.tieBreak.map((index, order) => (
+            <thead><tr><th>{rowLabel}</th>{contest.tieBreak.map((index, order) => (
               <th key={index} className="numeric">{order + 1}. {contest.criteria[index].name}</th>
             ))}</tr></thead>
             <tbody>{rows.map((row) => (
-              <tr key={row.delegation.code}><th scope="row">{row.delegation.country}</th>
+              <tr key={row.entry.code}><th scope="row">{row.entry.country}</th>
                 {contest.tieBreak.map((index) => <td className="numeric" key={index}>{row.sheets.some(Boolean) ? row.criteria[index] : "—"}</td>)}
               </tr>
             ))}</tbody>
@@ -126,12 +132,12 @@ function TieForm({ day, group, busy, perform }: Pick<Actions, "busy" | "perform"
       }, "Decisión de Coordinación guardada.");
     }}>
       <h3>Decisión de Coordinación</h3>
-      <p>Elige una de las delegaciones empatadas y deja constancia del motivo en la bitácora.</p>
+      <p>Elige una de las participaciones empatadas y deja constancia del motivo en la bitácora.</p>
       <div className="tie-form-fields">
-        <label>Delegación
+        <label>{group.contest.id === "show" ? "Presentación" : "Delegación"}
           <select name="delegation" defaultValue={group.resolution?.delegation ?? ""} required>
             <option value="" disabled>Seleccionar</option>
-            {group.tied.map(({ delegation }) => <option key={delegation.code} value={delegation.code}>{delegation.country}</option>)}
+            {group.tied.map(({ entry }) => <option key={entry.code} value={entry.code}>{entry.country}</option>)}
           </select>
         </label>
         <label>Motivo

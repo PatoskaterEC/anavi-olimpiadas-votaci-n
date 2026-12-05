@@ -1,7 +1,7 @@
 import { ArrowDownToLine, Clock3, FileSpreadsheet, LockKeyhole, Printer, ShieldCheck, Trophy } from "lucide-react";
 import { JORNADAS, JURORS, actorName, maxScore, total, type DayId, type DemoState } from "@/lib/anavi/event";
 import type { ResultGroup } from "@/lib/anavi/results";
-import { Badge, Flag, stamp } from "./ui";
+import { Badge, EntryFlags, stamp } from "./ui";
 
 export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup[]) {
   const headers = [
@@ -12,14 +12,14 @@ export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup
   ];
   const rows = groups.flatMap((group) => group.rows.map((row) => ({ group, row }))
     .flatMap(({ group, row }) => row.sheets.map((sheet, index) => {
-      const { delegation } = row;
+      const { entry } = row;
       const max = maxScore(group.contest);
       const criteria = Array.from({ length: 4 }, (_, criterion) => [
         group.contest.criteria[criterion]?.name ?? "", sheet?.scores[criterion] ?? "",
       ]).flat();
       const status = !group.complete ? "Incompleto" : !group.winner ? "Empate pendiente" : state.days[day].validatedAt ? "Validado" : "Provisional";
       return [
-        JORNADAS[day].name, delegation.level, delegation.country, delegation.code, delegation.course,
+        JORNADAS[day].name, entry.level, entry.country, entry.code, entry.course,
         group.contest.name, group.label, JURORS[index].name, ...criteria,
         sheet ? total(sheet.scores) : "", max, row.sheets.some(Boolean) ? row.sum : "", max * JURORS.length,
         sheet ? "Guardada" : "Pendiente", status, sheet?.savedAt ?? "",
@@ -74,8 +74,8 @@ export function AdminReports({ state, day, groups }: { state: DemoState; day: Da
             {groups.map(({ id, contest, label, winner }) => winner && (
               <article key={id} className={`award ${contest.id === "show" ? "award-main" : ""}`}>
                 <p className="eyebrow">{contest.name} · {label}</p>
-                <h3><Flag delegation={winner.delegation} /> {winner.delegation.country}</h3>
-                <p>{winner.delegation.course} · {winner.sum} puntos</p>
+                <h3><EntryFlags entry={winner.entry} /> {winner.entry.country}</h3>
+                <p>{winner.entry.course} · {winner.sum} puntos</p>
                 <p>{contest.prize}</p>
               </article>
             ))}

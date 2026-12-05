@@ -125,6 +125,28 @@ export const CONTESTS: readonly Contest[] = [
   },
 ];
 
+export type ContestEntry = Omit<Delegation, "flag"> & { members: readonly Delegation[] };
+
+const jointShowMembers = DELEGATIONS.filter(({ code }) => code === "EGI" || code === "NOR");
+export const JOINT_SHOW: ContestEntry = {
+  code: "EGI-NOR",
+  country: jointShowMembers.map(({ country }) => country).join(" y "),
+  course: jointShowMembers.map(({ course }) => course).join(" + "),
+  day: "primaria",
+  level: 1,
+  members: jointShowMembers,
+};
+
+const delegationEntries: ContestEntry[] = DELEGATIONS.map((delegation) => ({ ...delegation, members: [delegation] }));
+const showEntries = [...new Set(delegationEntries.map((entry) =>
+  jointShowMembers.some(({ code }) => code === entry.code) ? JOINT_SHOW : entry,
+))];
+
+export function contestEntries(contest: ContestId, day?: DayId) {
+  const entries = contest === "show" ? showEntries : delegationEntries;
+  return day ? entries.filter((entry) => entry.day === day) : entries;
+}
+
 export type Sheet = {
   juror: JurorId;
   delegation: string;
@@ -145,9 +167,13 @@ export type DayState = {
 
 export type AuditEntry = { id: number; day: DayId; actor: Actor; at: string; detail: string };
 
+export const DEMO_SCHEMA_VERSION = 2;
+
 export type DemoState = {
+  schemaVersion?: number;
   revision: number;
   sheets: Record<string, Sheet>;
+  archivedSheets?: Record<string, Sheet>;
   days: Record<DayId, DayState>;
   audit: AuditEntry[];
 };
@@ -199,11 +225,6 @@ export function getSheet(state: DemoState, juror: JurorId, delegation: string, c
   return state.sheets[sheetKey(juror, delegation, contest)] as Sheet | undefined;
 }
 
-export function daySheets(state: DemoState, day: DayId) {
-  const codes = new Set(delegationsFor(day).map(({ code }) => code));
-  return Object.values(state.sheets).filter(({ delegation }) => codes.has(delegation));
-}
-
 export function total(scores: readonly number[]) {
   return scores.reduce((sum, score) => sum + score, 0);
 }
@@ -213,16 +234,31 @@ export function maxScore(contest: Contest) {
 }
 
 export function dayCoverage(state: DemoState, day: DayId) {
-  const delegations = delegationsFor(day);
-  const sheets = daySheets(state, day);
-  const perJuror = delegations.length * CONTESTS.length;
+  const cards = new Map<string, { entry: ContestEntry; contests: Contest[] }>();
+  const sheets: Sheet[] = [];
+  let perJuror = 0;
+
+  for (const contest of CONTESTS) {
+    for (const entry of contestEntries(contest.id, day)) {
+      const card = cards.get(entry.code) ?? { entry, contests: [] };
+      card.contests.push(contest);
+      cards.set(entry.code, card);
+      perJuror++;
+      for (const { id } of JURORS) {
+        const sheet = getSheet(state, id, entry.code, contest.id);
+        if (sheet) sheets.push(sheet);
+      }
+    }
+  }
+
   const jurors = JURORS.map((juror) => ({
     ...juror,
     count: sheets.filter((sheet) => sheet.juror === juror.id).length,
     confirmedAt: state.days[day].confirmed[juror.id],
   }));
   return {
-    delegations,
+    delegations: delegationsFor(day),
+    cards: [...cards.values()],
     sheets,
     jurors,
     perJuror,

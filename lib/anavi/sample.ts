@@ -1,7 +1,9 @@
 import {
   CONTESTS,
   DAY_IDS,
+  DEMO_SCHEMA_VERSION,
   JURORS,
+  contestEntries,
   delegationsFor,
   maxScore,
   sheetKey,
@@ -13,7 +15,7 @@ import {
 } from "./event";
 
 const sampleLimits = {
-  primaria: [[6, 5, 3, 5, 1], [7, 7, 5, 5, 2], [7, 7, 7, 7, 7]],
+  primaria: [[6, 5, 3, 5, 0], [7, 7, 5, 5, 2], [7, 7, 7, 7, 7]],
   secundaria: [[5, 3, 2, 4, 0], [6, 5, 3, 3, 1], [7, 6, 5, 6, 4]],
 };
 
@@ -40,10 +42,12 @@ function sampleScores(contest: Contest, contestIndex: number, delegationIndex: n
 
 function sampleSheets(day: DayId, at: string, version: number, partial: boolean) {
   const sheets: Record<string, Sheet> = {};
-  delegationsFor(day).forEach(({ code }, delegationIndex, delegations) => {
-    CONTESTS.forEach((contest, contestIndex) => {
+  const delegations = delegationsFor(day);
+  CONTESTS.forEach((contest, contestIndex) => {
+    contestEntries(contest.id, day).forEach(({ code, members }, entryIndex, entries) => {
+      const delegationIndex = delegations.findIndex((delegation) => delegation === members[0]);
+      const position = (entryIndex + entries.length - 1) % entries.length;
       JURORS.forEach(({ id }, jurorIndex) => {
-        const position = (delegationIndex + delegations.length - 1) % delegations.length;
         if (partial && position >= sampleLimits[day][jurorIndex][contestIndex]) return;
         const savedAt = partial
           ? new Date(Date.parse(at) - (35 - delegationIndex * 4 + jurorIndex * 3 - contestIndex) * 60_000).toISOString()
@@ -70,6 +74,7 @@ export function initialDemo(): DemoState {
   const now = new Date();
   const at = now.toISOString();
   return {
+    schemaVersion: DEMO_SCHEMA_VERSION,
     revision: 0,
     sheets: Object.assign({}, ...DAY_IDS.map((day) => sampleSheets(day, at, 0, true))),
     days: {

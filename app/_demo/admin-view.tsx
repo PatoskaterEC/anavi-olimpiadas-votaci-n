@@ -3,13 +3,13 @@ import {
   RotateCcw, ShieldCheck, Sparkles, Trophy, UsersRound, type LucideIcon,
 } from "lucide-react";
 import {
-  CONTESTS, DELEGATIONS, JORNADAS, JURORS, dayCoverage,
+  CONTESTS, JORNADAS, JURORS, contestEntries, dayCoverage, total,
   type ContestId, type DayId, type DemoState,
 } from "@/lib/anavi/event";
 import { resultGroups, type ResultGroup } from "@/lib/anavi/results";
 import { AdminResults } from "./admin-results";
 import { AdminReports, downloadGrades } from "./admin-reports";
-import { Badge, ContestIcon, DayPicker, Flag, PageIntro, ProgressBar, TrackBanner, stamp, type Actions } from "./ui";
+import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp, type Actions } from "./ui";
 
 export type AdminSection = "overview" | "delegations" | "results" | "reports";
 type Coverage = ReturnType<typeof dayCoverage>;
@@ -101,8 +101,7 @@ function Stat({ icon: Icon, tone, label, value, max, detail, progress }: {
 function ContestCoverage({ coverage, eventCount, onSelect }: {
   coverage: Coverage; eventCount: number; onSelect: (contest: ContestId) => void;
 }) {
-  const expected = coverage.delegations.length * JURORS.length;
-  const eventExpected = DELEGATIONS.length * JURORS.length * CONTESTS.length;
+  const eventExpected = total(CONTESTS.map(({ id }) => contestEntries(id).length)) * JURORS.length;
   return (
     <section className="panel contest-coverage">
       <div className="panel-heading">
@@ -113,6 +112,7 @@ function ContestCoverage({ coverage, eventCount, onSelect }: {
         <div className="coverage-header"><span>Certamen</span><span>Fichas guardadas</span></div>
         {CONTESTS.map((contest) => {
           const count = coverage.sheets.filter((sheet) => sheet.contest === contest.id).length;
+          const expected = coverage.cards.filter(({ contests }) => contests.includes(contest)).length * JURORS.length;
           return (
             <button type="button" className="coverage-row" key={contest.id}
               aria-label={`Ver resultados de ${contest.name}`} onClick={() => onSelect(contest.id)}>
@@ -251,7 +251,6 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
 }
 
 function DelegationList({ day, coverage }: { day: DayId; coverage: Coverage }) {
-  const max = CONTESTS.length * JURORS.length;
   return (
     <div className="panel-stack">
       {JORNADAS[day].levels.map((level) => {
@@ -263,19 +262,22 @@ function DelegationList({ day, coverage }: { day: DayId; coverage: Coverage }) {
             </div>
             <div className="table-scroll">
               <table className="data-table">
-                <thead><tr><th>Delegación</th><th>Código</th><th>Curso</th><th>Fichas registradas</th></tr></thead>
+                <thead><tr><th>Participante</th><th>Código</th><th>Curso</th><th>Fichas registradas</th></tr></thead>
                 <tbody>
-                  {delegations.map((delegation) => {
-                    const count = coverage.sheets.filter((sheet) => sheet.delegation === delegation.code).length;
+                  {coverage.cards.filter(({ entry }) => entry.level === level).map(({ entry, contests }) => {
+                    const count = coverage.sheets.filter((sheet) => sheet.delegation === entry.code).length;
+                    const max = contests.length * JURORS.length;
                     return (
-                      <tr key={delegation.code}>
-                        <th scope="row"><span className="table-country"><Flag delegation={delegation} /> {delegation.country}</span></th>
-                        <td className="table-code">{delegation.code}</td>
-                        <td>{delegation.course}</td>
+                      <tr key={entry.code}>
+                        <th scope="row"><span className="table-country"><EntryFlags entry={entry} /> {entry.country}
+                          {entry.members.length > 1 && <small>Show conjunto</small>}
+                        </span></th>
+                        <td className="table-code">{entry.code}</td>
+                        <td>{entry.course}</td>
                         <td><span className="inline-coverage">
                           {count === max && <CheckCheck size={16} aria-label="Completa" />}
                           <span><strong>{count}</strong> / {max}</span>
-                          <ProgressBar value={count} max={max} label={`Fichas de ${delegation.country}`} />
+                          <ProgressBar value={count} max={max} label={`Fichas de ${entry.country}`} />
                         </span></td>
                       </tr>
                     );

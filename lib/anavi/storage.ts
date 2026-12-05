@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { DemoState } from "./event";
+import { migrateDemoState } from "./migration";
 import { initialDemo } from "./sample";
 
 export const usesBrowserStorage = process.env.VERCEL === "1";
@@ -38,10 +39,10 @@ let pending = Promise.resolve();
 export function accessDemoState(change?: (state: DemoState) => boolean) {
   const next = pending.then(async () => {
     const state = await readState();
-    if (change?.(state)) {
-      state.revision++;
-      await writeState(state);
-    }
+    const migrated = migrateDemoState(state);
+    const changed = change?.(state);
+    if (changed) state.revision++;
+    if (migrated || changed) await writeState(state);
     return state;
   });
   pending = next.then(() => {}, () => {});

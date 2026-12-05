@@ -2,19 +2,19 @@ import {
   CONTESTS,
   JORNADAS,
   JURORS,
-  delegationsFor,
+  contestEntries,
   getSheet,
   total,
   type Contest,
+  type ContestEntry,
   type DayId,
-  type Delegation,
   type DemoState,
   type Sheet,
   type TieResolution,
 } from "./event";
 
 export type ResultRow = {
-  delegation: Delegation;
+  entry: ContestEntry;
   sheets: (Sheet | undefined)[];
   sum: number;
   criteria: number[];
@@ -43,17 +43,17 @@ export function compareResults(contest: Contest, first: ResultRow, second: Resul
 }
 
 export function resultGroups(state: DemoState, day: DayId): ResultGroup[] {
-  const delegations = delegationsFor(day);
   return CONTESTS.flatMap((contest) => {
+    const entries = contestEntries(contest.id, day);
     const scopes = contest.scope === "nivel" ? JORNADAS[day].levels : [null];
     return scopes.map((level) => {
       const id = `${contest.id}:${level ?? day}`;
-      const rows = delegations
-        .filter((delegation) => level === null || delegation.level === level)
-        .map((delegation) => {
-          const sheets = JURORS.map(({ id }) => getSheet(state, id, delegation.code, contest.id));
+      const rows = entries
+        .filter((entry) => level === null || entry.level === level)
+        .map((entry) => {
+          const sheets = JURORS.map(({ id }) => getSheet(state, id, entry.code, contest.id));
           const criteria = contest.criteria.map((_, index) => total(sheets.map((sheet) => sheet?.scores[index] ?? 0)));
-          return { delegation, sheets, criteria, sum: total(criteria) };
+          return { entry, sheets, criteria, sum: total(criteria) };
         });
       const missing = total(rows.map(({ sheets }) => sheets.filter((sheet) => !sheet).length));
       const group: ResultGroup = {
@@ -73,7 +73,7 @@ export function resultGroups(state: DemoState, day: DayId): ResultGroup[] {
       if (leaders.length > 1) {
         group.tied = leaders;
         const resolution = state.days[day].resolutions[id];
-        group.winner = leaders.find((row) => row.delegation.code === resolution?.delegation);
+        group.winner = leaders.find((row) => row.entry.code === resolution?.delegation);
         if (group.winner) group.resolution = resolution;
         return group;
       }

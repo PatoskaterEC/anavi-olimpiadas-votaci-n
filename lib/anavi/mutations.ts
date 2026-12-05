@@ -1,8 +1,9 @@
 import {
   CONTESTS,
-  DELEGATIONS,
+  JOINT_SHOW,
   JURORS,
   actorName,
+  contestEntries,
   dayCoverage,
   isDay,
   isJuror,
@@ -28,9 +29,13 @@ function record(state: DemoState, actor: Actor, day: DayId, at: string, detail: 
 }
 
 function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unknown>, at: string) {
-  const delegation = DELEGATIONS.find(({ code }) => code === input.delegation);
   const contest = CONTESTS.find(({ id }) => id === input.contest);
-  if (!delegation || !contest) throw new DemoError("Selecciona una delegación y un certamen válidos.");
+  if (!contest) throw new DemoError("Selecciona un certamen válido.");
+  const entry = contestEntries(contest.id).find(({ code }) => code === input.delegation);
+  if (contest.id === "show" && JOINT_SHOW.members.some(({ code }) => code === input.delegation)) {
+    throw new DemoError(`Recarga la demo y abre la ficha de Show Artístico de ${JOINT_SHOW.country}.`, 409);
+  }
+  if (!entry) throw new DemoError("Selecciona una participación válida para este certamen.");
 
   const { scores } = input;
   if (!Array.isArray(scores) || scores.length !== contest.criteria.length ||
@@ -38,9 +43,9 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
     throw new DemoError("Puntúa todos los criterios con números enteros dentro de su escala.");
   }
 
-  const day = state.days[delegation.day];
+  const day = state.days[entry.day];
   if (day.closedAt || day.confirmed[juror]) throw new DemoError("La hoja está bloqueada. Coordinación puede reabrirla.", 409);
-  const key = sheetKey(juror, delegation.code, contest.id);
+  const key = sheetKey(juror, entry.code, contest.id);
   const previous = state.sheets[key];
   if (previous?.scores.every((score, index) => score === scores[index])) return false;
   if ((previous?.version ?? null) !== input.version) {
@@ -48,14 +53,14 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
   }
   state.sheets[key] = {
     juror,
-    delegation: delegation.code,
+    delegation: entry.code,
     contest: contest.id,
     scores,
     savedAt: at,
     version: state.revision + 1,
   };
   const summary = previous ? `${total(previous.scores)} → ${total(scores)} pts` : `${total(scores)} pts`;
-  return record(state, juror, delegation.day, at, `${previous ? "Editó" : "Guardó"} ${contest.name} · ${delegation.country} (${summary}).`);
+  return record(state, juror, entry.day, at, `${previous ? "Editó" : "Guardó"} ${contest.name} · ${entry.country} (${summary}).`);
 }
 
 function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown>, id: DayId, at: string) {
@@ -107,15 +112,15 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
         throw new DemoError("Registra la decisión después del cierre y antes de validar ganadores.", 409);
       }
       const group = resultGroups(state, id).find((result) => result.id === input.group);
-      const row = group?.tied.find(({ delegation }) => delegation.code === input.delegation);
+      const row = group?.tied.find(({ entry }) => entry.code === input.delegation);
       const reason = typeof input.reason === "string" ? input.reason.trim() : "";
       if (!group || !row || !reason || reason.length > 160) {
-        throw new DemoError("Elige una delegación empatada y registra el motivo de la decisión (hasta 160 caracteres).");
+        throw new DemoError("Elige una participación empatada y registra el motivo de la decisión (hasta 160 caracteres).");
       }
       const previous = day.resolutions[group.id];
-      if (previous?.delegation === row.delegation.code && previous.reason === reason) return false;
-      day.resolutions[group.id] = { delegation: row.delegation.code, reason };
-      return record(state, actor, id, at, `Resolución de empate · ${group.contest.name} · ${group.label}: ${row.delegation.country}. Motivo: ${reason}`);
+      if (previous?.delegation === row.entry.code && previous.reason === reason) return false;
+      day.resolutions[group.id] = { delegation: row.entry.code, reason };
+      return record(state, actor, id, at, `Resolución de empate · ${group.contest.name} · ${group.label}: ${row.entry.country}. Motivo: ${reason}`);
     }
     case "validate": {
       if (day.validatedAt) return false;

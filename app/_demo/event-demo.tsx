@@ -3,13 +3,14 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardCheck, ClipboardList,
+  BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardCheck, ClipboardList,
   Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
 import { actorName, isJuror, JURORS, type Actor, type ContestId, type DayId, type DemoAction, type DemoState } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
 import { JurorView } from "./juror-view";
+import { ScoringRules } from "./scoring-rules";
 import { ConfirmDialog, TrackBanner, type Confirmation } from "./ui";
 
 const adminLinks = [
@@ -24,6 +25,7 @@ const jurorLinks = [
   { id: "progress", name: "Mi avance", icon: ClipboardCheck },
 ] as const;
 
+const rulesLink = { id: "rules", name: "Reglas de calificación", icon: BookOpen } as const;
 type Section = AdminSection | "score" | "progress";
 type Notice = { tone: "good" | "error"; text: string };
 
@@ -57,6 +59,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const actor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
   const [day, setDay] = useState<DayId>("primaria");
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
+  const [showRules, setShowRules] = useState(false);
   const [contest, setContest] = useState<ContestId>("uniforme");
   const [snapshots, setSnapshots] = useState<Partial<Record<Actor, DemoState>>>({});
   const [retry, setRetry] = useState(0);
@@ -69,7 +72,8 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const isAdmin = actor === "admin";
   const links = isAdmin ? adminLinks : jurorLinks;
   const section = selection?.actor === actor ? selection.section : links[0].id;
-  const activeName = links.find((link) => link.id === section)?.name;
+  const activeSection = showRules ? rulesLink.id : section;
+  const activeName = showRules ? rulesLink.name : links.find((link) => link.id === section)?.name;
   const state = snapshots[actor];
   const loadMessage = loadError?.actor === actor ? loadError.message : null;
 
@@ -120,8 +124,9 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  function navigate(next: Section) {
-    setSelection({ actor, section: next });
+  function navigate(next: Section | typeof rulesLink.id) {
+    setShowRules(next === rulesLink.id);
+    if (next !== rulesLink.id) setSelection({ actor, section: next });
     window.scrollTo({ top: 0 });
   }
 
@@ -172,8 +177,8 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
         </button>
         <nav className="navigation" aria-label={isAdmin ? "Coordinación" : "Jurado"}>
           <p className="eyebrow">{isAdmin ? "Coordinación" : "Jurado"}</p>
-          {links.map(({ id, name, icon: Icon }) => (
-            <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => navigate(id)}>
+          {[...links, rulesLink].map(({ id, name, icon: Icon }) => (
+            <button key={id} type="button" aria-current={activeSection === id ? "page" : undefined} onClick={() => navigate(id)}>
               <Icon size={19} aria-hidden="true" />
               <span>{name}</span>
             </button>
@@ -207,30 +212,33 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
             </div>
           </div>
         </header>
-        <main id="contenido" className="content" aria-busy={!state && !loadMessage}>
-          {loadMessage && (
+        <main id="contenido" className="content" aria-busy={!showRules && !state && !loadMessage}>
+          {showRules && <ScoringRules />}
+          {!showRules && loadMessage && (
             <div className="connection-status" role="alert">
               <CircleAlert size={19} aria-hidden="true" />
               <span>{loadMessage}</span>
               <button type="button" className="text-button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button>
             </div>
           )}
-          {state ? (
-            isAdmin ? (
-              <AdminView
-                state={state} day={day} setDay={setDay} section={section as AdminSection}
-                contest={contest} setContest={setContest}
-                openResults={(id) => { if (id) setContest(id); navigate("results"); }}
-                openReports={() => navigate("reports")}
-                busy={busy} ask={setConfirmation} perform={perform}
-              />
-            ) : (
+          {state && !isAdmin && (
+            <div hidden={showRules}>
               <JurorView key={`${actor}:${day}`} state={state} juror={actor} day={day} setDay={setDay}
                 section={section === "progress" ? "progress" : "score"}
                 navigate={navigate} busy={busy} ask={setConfirmation} perform={perform}
               />
-            )
-          ) : (
+            </div>
+          )}
+          {!showRules && state && isAdmin && (
+            <AdminView
+              state={state} day={day} setDay={setDay} section={section as AdminSection}
+              contest={contest} setContest={setContest}
+              openResults={(id) => { if (id) setContest(id); navigate("results"); }}
+              openReports={() => navigate("reports")}
+              busy={busy} ask={setConfirmation} perform={perform}
+            />
+          )}
+          {!showRules && !state && (
             <>
               <TrackBanner title={isAdmin ? "Panel de coordinación" : "Mesa del jurado"}
                 description="Olimpiadas ANAVI · Sistema de calificación" />

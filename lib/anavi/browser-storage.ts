@@ -1,13 +1,17 @@
 import { viewFor, type Actor, type DemoAction, type DemoState } from "./event";
+import { migrateDemoState } from "./migration";
 import { applyDemoAction } from "./mutations";
 import { initialDemo } from "./sample";
 
-export const BROWSER_DEMO_KEY = "anavi-olimpiadas-demo-v1";
+export const BROWSER_DEMO_KEY = "anavi-olimpiadas-demo-v2";
+const PREVIOUS_DEMO_KEY = "anavi-olimpiadas-demo-v1";
 
-function readBrowserState(): DemoState | null {
+function readBrowserState() {
   try {
-    const json = window.localStorage.getItem(BROWSER_DEMO_KEY);
-    return json === null ? null : JSON.parse(json);
+    const current = window.localStorage.getItem(BROWSER_DEMO_KEY);
+    const json = current ?? window.localStorage.getItem(PREVIOUS_DEMO_KEY);
+    const state: DemoState = json === null ? initialDemo() : JSON.parse(json);
+    return { state, firstLoad: current === null };
   } catch {
     throw new Error("No se pudieron leer las fichas guardadas en este navegador.");
   }
@@ -23,11 +27,11 @@ function writeBrowserState(state: DemoState) {
 
 export async function accessBrowserDemo(actor: Actor, action?: DemoAction) {
   const update = () => {
-    const previous = readBrowserState();
-    const state = previous ?? initialDemo();
+    const { state, firstLoad } = readBrowserState();
+    const migrated = migrateDemoState(state);
     const changed = action && applyDemoAction(state, actor, action);
     if (changed) state.revision++;
-    if (!previous || changed) writeBrowserState(state);
+    if (firstLoad || migrated || changed) writeBrowserState(state);
     return viewFor(state, actor);
   };
 

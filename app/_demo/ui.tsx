@@ -3,7 +3,7 @@ import {
   AR, BR, DE, EC, EG, ES, FR, GB_ENG, JP, MA, MX, NO, PT, US,
 } from "country-flag-icons/react/3x2";
 import { CalendarDays, Flag as FlagIcon, Globe2, Shirt, Sparkles, UsersRound } from "lucide-react";
-import { DAY_IDS, JORNADAS, type Contest, type DayId, type Delegation, type DemoAction } from "@/lib/anavi/event";
+import { DAY_IDS, JORNADAS, type Contest, type ContestEntry, type DayId, type Delegation, type DemoAction } from "@/lib/anavi/event";
 
 const contestIcons = { uniforme: Shirt, embajador: Globe2, pareja: UsersRound, pancarta: FlagIcon, show: Sparkles };
 const flags = { AR, BR, DE, EC, EG, ES, FR, "GB-ENG": GB_ENG, JP, MA, MX, NO, PT, US };
@@ -17,9 +17,17 @@ export function stamp(value: string) {
   return dateTime.format(new Date(value));
 }
 
-export function Flag({ delegation }: { delegation: Delegation }) {
+function Flag({ delegation }: { delegation: Delegation }) {
   const CountryFlag = flags[delegation.flag as keyof typeof flags];
   return <span className="country-flag" aria-hidden="true"><CountryFlag /></span>;
+}
+
+export function EntryFlags({ entry }: { entry: ContestEntry }) {
+  return (
+    <span className="entry-flags">
+      {entry.members.map((delegation) => <Flag key={delegation.code} delegation={delegation} />)}
+    </span>
+  );
 }
 
 export function ContestIcon({ contest }: { contest: Contest }) {
