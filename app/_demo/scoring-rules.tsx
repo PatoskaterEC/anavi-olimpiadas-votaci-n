@@ -1,5 +1,10 @@
-import { Badge, ContestIcon, EntryFlags, PageIntro } from "./ui";
-import { DAY_IDS, JORNADAS, contestEntries, contestsFor, delegationsFor, jurorsFor, maxScore, total, type DayId, type DemoState, type JurorId } from "@/lib/anavi/event";
+import { ArrowDown, BookOpen, ChevronDown, ClipboardCheck, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Badge, ContestIcon, EntryFlags } from "./ui";
+import {
+  DAY_IDS, JORNADAS, contestEntries, contestsFor, delegationsFor, jurorsFor, maxScore, total,
+  type Contest, type ContestId, type DayId, type DemoState, type JurorId,
+} from "@/lib/anavi/event";
 
 const jurorBios: Record<DayId, Partial<Record<JurorId, string>>> = {
   primaria: {
@@ -16,6 +21,8 @@ const jurorBios: Record<DayId, Partial<Record<JurorId, string>>> = {
 
 export function ScoringRules({ state }: { state?: DemoState }) {
   const contests = contestsFor(state);
+  const [selected, setSelected] = useState<ContestId>("uniforme");
+  const contest = contests.find(({ id }) => id === selected) ?? contests[0];
   const jointShows = contestEntries("show", undefined, state).filter((entry) => entry.members.length > 1);
   const jornadas = DAY_IDS.map((id) => ({
     ...JORNADAS[id],
@@ -25,105 +32,174 @@ export function ScoringRules({ state }: { state?: DemoState }) {
     sheets: total(contests.map((contest) => contestEntries(contest.id, id, state).length)),
     awards: total(contests.map((contest) => contest.scope === "jornada" ? 1 : JORNADAS[id].levels.length)),
   }));
+
   return (
     <div className="rules-guide">
-      <PageIntro eyebrow="Guía para jurados y Coordinación" title="Reglas de calificación"
-        description="Consulta qué evaluar, cómo se resuelven los empates y cuándo se validan los ganadores." />
-      <section className="panel rules-highlight" aria-labelledby="rules-key">
-        <h2 id="rules-key">Antes de calificar</h2>
-        <ul>
-          <li><strong>Mejor Pancarta y Embajador Cultural:</strong> cada certamen tiene un solo ganador en Primaria y uno en Secundaria. Cada jornada compara sus siete delegaciones, sin dividirlas por nivel.</li>
-          {jointShows.map((entry) => <li key={entry.code}><strong>Show Artístico conjunto:</strong> {entry.members.map(({ country, course }) => `${course} (${country})`).join(" y ")}. Tienen una sola ficha por jurado y compiten por un reconocimiento del Nivel {entry.level}. En los cuatro certámenes del desfile se califican por separado.</li>)}
-        </ul>
-      </section>
-      <section aria-labelledby="rules-contests">
-        <h2 id="rules-contests">Certámenes y rúbricas</h2>
-        <p>Hay {jornadas[0].awards} reconocimientos por jornada y {total(jornadas.map(({ awards }) => awards))} en total. Una delegación puede ganar varios certámenes. No hay campeón general por suma de categorías.</p>
-        <div className="rules-rubrics">
-          {contests.map((contest) => {
-            const max = maxScore(contest);
-            const scope = contest.scope === "jornada"
-              ? "Un ganador en Primaria y uno en Secundaria"
-              : contest.id === "pareja" ? "Una pareja ganadora por nivel (N1–N4)" : "Un ganador por nivel (N1–N4)";
-            return (
-              <article className="panel rules-card" key={contest.id}>
-                <div className="rules-card-heading">
-                  <ContestIcon contest={contest} />
-                  <div>
-                    <p className="eyebrow">{contest.id === "show" ? "Bloque artístico · Premio mayor" : "Desfile"}</p>
-                    <h3>{contest.name}</h3>
-                  </div>
-                </div>
-                <p><strong>{scope}</strong></p>
-                <dl>
-                  {contest.criteria.map((criterion) => (
-                    <div key={criterion.name}><dt>{criterion.name}</dt><dd>0–{criterion.max} pts</dd></div>
-                  ))}
-                </dl>
-                <Badge tone="info">{max} pts por jurado</Badge>
-                <p><strong>Desempate, en orden:</strong> {contest.tieBreak.map((index) => contest.criteria[index].name).join(" → ")}.</p>
-                {contest.note && <p>{contest.note}</p>}
-                {contest.id === "embajador" && <p>Participa un padre, madre o representante cultural. El 40 % de matrícula anunciado no se asigna automáticamente; faltan definir el beneficiario y la vigencia.</p>}
-                {contest.id === "pareja" && <p>Ambos integrantes de la pareja ganadora reciben la distinción.</p>}
-                {contest.id === "show" && <p>Los ganadores se anuncian al final de cada jornada.</p>}
-              </article>
-            );
-          })}
+      <header className="panel rules-cover">
+        <div className="rules-cover-title">
+          <span className="rules-cover-icon"><BookOpen size={26} aria-hidden="true" /></span>
+          <div>
+            <p className="eyebrow">Guía para jurados y Coordinación</p>
+            <h1>Reglas de calificación</h1>
+            <p>Consulta qué puntuar, cómo se decide cada reconocimiento y quién participa en cada jornada.</p>
+          </div>
         </div>
+        <nav className="rules-index" aria-label="En esta guía">
+          <a href="#rubricas">Rúbricas <ArrowDown size={14} aria-hidden="true" /></a>
+          <a href="#como-se-decide">Resultados y empates <ArrowDown size={14} aria-hidden="true" /></a>
+          <a href="#jornadas">Jornadas y jurados <ArrowDown size={14} aria-hidden="true" /></a>
+        </nav>
+      </header>
+
+      <div className="rules-quick">
+        <section className="rules-note rules-note-score">
+          <ClipboardCheck size={20} aria-hidden="true" />
+          <div><h2>La ficha se guarda al completarla</h2><p>Asigna puntos enteros en cada criterio. Solo las fichas completas cuentan en los resultados.</p></div>
+        </section>
+        {jointShows.map((entry) => (
+          <section className="rules-note rules-note-show" key={entry.code}>
+            <Sparkles size={20} aria-hidden="true" />
+            <div>
+              <h2>{entry.country}: un solo show</h2>
+              <p>En Show Artístico, {entry.course} comparten una ficha del nivel {entry.level}. En Desfile se califican por separado.</p>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <section className="rules-section" aria-labelledby="rubricas">
+        <div className="rules-heading">
+          <h2 id="rubricas" tabIndex={-1}>Rúbricas por certamen</h2>
+          <p>Elige un certamen para ver sus criterios, el puntaje máximo y el orden de desempate.</p>
+        </div>
+        {contest ? <div className="panel rules-workbench">
+          <div className="rules-picker">
+            {[
+              { name: "Desfile", items: contests.filter(({ id }) => id !== "show") },
+              { name: "Bloque artístico", items: contests.filter(({ id }) => id === "show") },
+            ].map(({ name, items }) => (
+              <div key={name} className="rules-picker-group" role="group" aria-label={name}>
+                <p className="eyebrow">{name}</p>
+                <div className="rules-options">
+                  {items.map((item) => (
+                    <button key={item.id} type="button" aria-pressed={contest.id === item.id} aria-controls="rubrica-seleccionada"
+                      onClick={() => setSelected(item.id)}>
+                      <ContestIcon contest={item} />
+                      <span>{item.id === "embajador" ? "Embajador Cultural" : item.shortName}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <Rubric contest={contest} />
+        </div> : <p>Aún no hay certámenes configurados.</p>}
       </section>
-      <section className="panel rules-card" aria-labelledby="rules-results">
-        <h2 id="rules-results">Cómo se calculan y validan los resultados</h2>
-        <ol className="rules-steps">
-          <li><strong>Puntuación.</strong> Cada jurado completa todos los criterios con puntos enteros. Su subtotal es la suma de los criterios y el resultado final es la suma de los subtotales de los jurados asignados.</li>
-          <li><strong>Fichas pendientes.</strong> Si falta una ficha, el grupo queda incompleto. Los resultados parciales son internos y todavía no hay ganador.</li>
-          <li><strong>Empates.</strong> Si el total coincide, compara la suma de los jurados en el primer criterio de desempate y continúa en el orden indicado. Si el empate persiste, Coordinación registra la decisión y el motivo con la edición bloqueada.</li>
-          <li><strong>Guardado y validación.</strong> Al completar los criterios, la ficha se guarda automáticamente y cuenta en los resultados. Coordinación puede bloquear o habilitar la edición de la jornada. Para validar a los ganadores, deben estar guardadas todas las fichas y bloqueada la edición. Los ganadores validados se consultan en Resultados.</li>
+
+      <section className="rules-section" aria-labelledby="como-se-decide">
+        <div className="rules-heading">
+          <h2 id="como-se-decide" tabIndex={-1}>De la ficha al ganador</h2>
+          <p>Una delegación puede ganar varios certámenes. No hay campeón general por suma de categorías.</p>
+        </div>
+        <ol className="panel rules-flow">
+          <li><h3>Suma los puntajes</h3><p>Suma los criterios para obtener el subtotal de cada jurado. El resultado suma los subtotales del panel. Si falta alguna ficha del grupo, el resultado es parcial y todavía no hay ganador.</p></li>
+          <li><h3>Aplica el desempate</h3><p>Si hay empate en el total, compara la suma de los jurados en cada criterio de desempate, en el orden que indica la rúbrica. Si persiste, Coordinación registra su decisión y el motivo con la edición bloqueada.</p></li>
+          <li><h3>Valida los ganadores</h3><p>Coordinación valida cuando todas las fichas de la jornada están guardadas, la edición está bloqueada y no quedan empates. Los ganadores validados se consultan en Resultados.</p></li>
         </ol>
       </section>
-      <section aria-labelledby="rules-jurors">
-        <h2 id="rules-jurors">Jurados por jornada</h2>
-        <p>Cada resultado suma únicamente las calificaciones de los jurados asignados a esa jornada.</p>
-        <div className="rules-rubrics">
-          {jornadas.map(({ id: day, panel }) => (
-            <article className="panel rules-card" key={day}>
-              <h3>{JORNADAS[day].name}</h3>
-              <ul className="rules-jurors">
-                {panel.map((juror) => (
-                  <li key={juror.id}>
-                    <strong>{juror.name}</strong>
-                    {jurorBios[day][juror.id] && <p>{jurorBios[day][juror.id]}</p>}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+
+      <section className="rules-section" aria-labelledby="jornadas">
+        <div className="rules-heading">
+          <h2 id="jornadas" tabIndex={-1}>Jornadas y jurados</h2>
+          <p>Cada jornada tiene su propio panel. Los cursos que forman una sola delegación se califican juntos.</p>
         </div>
-      </section>
-      <section aria-labelledby="rules-days">
-        <h2 id="rules-days">Jornadas y delegaciones</h2>
-        <p>Los cursos unificados como una delegación se califican juntos. Las delegaciones se agrupan en estos niveles:</p>
-        <div className="rules-rubrics">
-          {jornadas.map(({ id, name, levels, delegations, sheets, panel }) => (
-            <article className="panel rules-card" key={id}>
-              <h3>{name}</h3>
-              <Badge tone="info">{sheets} fichas por jurado · {sheets * panel.length} en total</Badge>
-              {levels.map((level) => (
-                <div key={level}>
-                  <h4 className="eyebrow">Nivel {level}</h4>
-                  <ul className="rules-delegations">
-                    {delegations.filter((delegation) => delegation.level === level).map((delegation) => (
-                      <li key={delegation.code}>
-                        <EntryFlags entry={{ ...delegation, members: [delegation] }} />
-                        <span><strong>{delegation.country}</strong> · {delegation.course}</span>
-                      </li>
-                    ))}
-                  </ul>
+        <div className="rules-days">
+          {jornadas.map(({ id, name, levels, delegations, sheets, panel, awards }) => (
+            <article className="panel rules-day" key={id}>
+              <header className="rules-day-head">
+                <h3>{name}</h3>
+                <p>{sheets} fichas por jurado · {sheets * panel.length} fichas para el panel</p>
+                <Badge tone="info">{awards} reconocimientos</Badge>
+              </header>
+              <div className="rules-day-body">
+                {levels.map((level) => (
+                  <div key={level}>
+                    <h4 className="eyebrow">Nivel {level}</h4>
+                    <ul className="rules-delegations">
+                      {delegations.filter((delegation) => delegation.level === level).map((delegation) => (
+                        <li key={delegation.code}>
+                          <EntryFlags entry={{ ...delegation, members: [delegation] }} />
+                          <div><strong>{delegation.country}</strong><p>{delegation.course}</p></div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <div>
+                  <h4 className="eyebrow">Panel de jurados</h4>
+                  {panel.length ? (
+                    <ul className="rules-jurors">
+                      {panel.map(({ id: jurorId, name }) => {
+                        const bio = jurorBios[id][jurorId];
+                        return <li key={jurorId}>
+                          {bio ? <details>
+                            <summary>{name}<ChevronDown size={16} aria-hidden="true" /></summary>
+                            <p>{bio}</p>
+                          </details> : <span>{name}</span>}
+                        </li>;
+                      })}
+                    </ul>
+                  ) : <p>Aún no hay jurados asignados.</p>}
                 </div>
-              ))}
+              </div>
             </article>
           ))}
         </div>
       </section>
     </div>
+  );
+}
+
+function Rubric({ contest }: { contest: Contest }) {
+  const { id, name, scope, criteria, tieBreak, note } = contest;
+  const recognition = {
+    jornada: "Un ganador por jornada, sin dividir por niveles.",
+    nivel: id === "pareja" ? "Una pareja ganadora por nivel." : "Un ganador por cada nivel.",
+  }[scope];
+  return (
+    <section className="rules-sheet" id="rubrica-seleccionada" aria-labelledby="rubric-title">
+      <div className="rules-sheet-head">
+        <div>
+          <p className="eyebrow">{id === "show" ? "Ficha de show artístico" : "Ficha de desfile"}</p>
+          <h3 id="rubric-title" aria-live="polite">{name}</h3>
+          <p>{recognition}</p>
+        </div>
+        <div className="rules-max"><strong>{maxScore(contest)} pts</strong><span>Máximo por jurado</span></div>
+      </div>
+      <div className="rules-sheet-body">
+        <div>
+          <h4>Criterios</h4>
+          <dl className="rules-criteria">
+            {criteria.map(({ name, max }, index) => (
+              <div key={index}><dt>{name}</dt><dd>0–{max} pts</dd></div>
+            ))}
+          </dl>
+        </div>
+        {tieBreak.length > 0 && (
+          <div className="rules-tiebreak">
+            <h4>Orden de desempate</h4>
+            <ol>{tieBreak.map((index) => <li key={index}>{criteria[index].name}</li>)}</ol>
+          </div>
+        )}
+        {(note || id === "embajador" || id === "pareja" || id === "show") && (
+          <div className="rules-sheet-notes">
+            {note && <p>{note}</p>}
+            {id === "embajador" && <p>Participa un padre, madre o representante cultural. El beneficio de matrícula del 40 % no se asigna automáticamente; aún faltan definir el beneficiario y la vigencia.</p>}
+            {id === "pareja" && <p>Ambos integrantes de la pareja ganadora reciben la distinción.</p>}
+            {id === "show" && <p>Los ganadores se anuncian al final de cada jornada.</p>}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
