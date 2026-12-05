@@ -511,6 +511,91 @@ small { font-size: .86em; }
 .tie-form-fields label { display: grid; gap: 3px; flex: 1 1 170px; color: var(--muted); font-size: 11px; font-weight: 800; }
 .tie-form-fields input, .tie-form-fields select { width: 100%; min-height: 44px; border: 1px solid #ccd5e7; border-radius: 8px; padding: 6px 8px; color: var(--ink); font-size: 13px; }
 
+.awards-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(16px, 3vw, 25px);
+  border-inline-start: 4px solid var(--navy);
+}
+.awards-lock h2 { color: var(--navy-dark); font-size: 18px; font-weight: 850; }
+.awards-lock p { margin: 3px 0 10px; color: var(--muted); }
+.awards-lock .button { height: auto; min-height: 44px; text-align: left; }
+.awards-board { display: grid; gap: 17px; }
+.awards-ready {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 17px;
+  border-radius: 12px;
+  background: var(--navy-dark);
+  color: var(--surface);
+}
+.awards-ready > svg { color: var(--orange); }
+.awards-ready h2 { font-size: clamp(15px, 2vw, 19px); font-weight: 850; }
+.awards-ready p { margin-top: 2px; color: #e4eaf9; font-size: 12px; }
+.awards-seal { margin-inline-start: auto; }
+.awards-index { display: flex; flex-wrap: wrap; gap: 4px 7px; }
+.awards-index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 800;
+}
+.awards-index a:hover { background: var(--blue); }
+.awards-block { display: grid; gap: 10px; }
+.awards-block > h2 { color: var(--navy-dark); font: 700 32px/1.05 var(--font-display), sans-serif; }
+.awards-contest > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px clamp(12px, 2.2vw, 19px);
+  border-bottom: 1px solid var(--line);
+}
+.awards-contest h3 { color: var(--navy-dark); font-size: 15px; font-weight: 850; scroll-margin-top: 84px; }
+.awards-cues { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1px; overflow: hidden; background: var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+.award-cue {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  min-width: 0;
+  padding: 12px clamp(12px, 2.2vw, 19px);
+  background: var(--surface);
+}
+.award-winner { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.award-identity { min-width: 0; }
+.award-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 2px 0; }
+.award-name h4 { color: var(--navy-dark); font: 700 clamp(25px, 3vw, 34px)/1.08 var(--font-display), sans-serif; }
+.award-identity > p:last-child { color: var(--muted); font-size: 12px; }
+.award-total {
+  display: grid;
+  justify-items: center;
+  flex-shrink: 0;
+  min-width: 65px;
+  padding: 5px 7px;
+  border-top: 2px solid var(--orange);
+  border-radius: 0 0 7px 7px;
+  background: var(--gold);
+  color: #65401d;
+  font-variant-numeric: tabular-nums;
+}
+.award-total strong { font: 700 32px/1 var(--font-display), sans-serif; }
+.award-total span { font-size: 10px; font-weight: 800; }
+.award-reason { padding-inline-start: 9px; border-inline-start: 3px solid var(--orange); overflow-wrap: anywhere; }
+.award-reason strong { color: var(--navy-dark); font-size: 13px; font-weight: 850; }
+.award-reason p { margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.award-criteria { display: flex; flex-wrap: wrap; gap: 4px; }
+.award-criteria > div { display: inline-flex; flex-wrap: wrap; gap: 1px 6px; padding: 3px 6px; border-radius: 6px; background: var(--canvas); color: var(--muted); font-size: 11px; }
+.award-criteria dd { color: var(--navy); font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.award-criteria > .award-criterion-decisive { background: var(--gold); color: #65401d; font-weight: 850; }
+
 .report-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 17px; }
 .report-card p { margin-top: 0; }
 .report-card .button { margin-top: 5px; }
@@ -718,6 +803,7 @@ small { font-size: .86em; }
   .topbar { position: static; min-height: 56px; }
   .content { padding-top: 17px; }
   .rules-guide h2[id] { scroll-margin-top: 16px; }
+  .awards-contest h3 { scroll-margin-top: 16px; }
   .rubric-heading h3 { scroll-margin-top: 16px; }
 }
 

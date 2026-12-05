@@ -9,9 +9,10 @@ import {
 import { resultGroups, type ResultGroup } from "@/lib/anavi/results";
 import { AdminResults } from "./admin-results";
 import { AdminReports, downloadGrades } from "./admin-reports";
+import { AdminWinners } from "./admin-winners";
 import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp, type Actions } from "./ui";
 
-export type AdminSection = "overview" | "delegations" | "results" | "reports";
+export type AdminSection = "overview" | "delegations" | "results" | "winners" | "reports";
 type Coverage = ReturnType<typeof dayCoverage>;
 
 type AdminProps = Actions & {
@@ -22,16 +23,19 @@ type AdminProps = Actions & {
   contest: ContestId;
   setContest: (contest: ContestId) => void;
   openResults: (contest?: ContestId) => void;
+  openOverview: () => void;
+  openWinners: () => void;
 };
 
 const sectionCopy = {
   delegations: { title: "Delegaciones", description: "Consulta los cursos, niveles y el avance de cada delegación en el orden del programa." },
   results: { title: "Resultados por certamen", description: "Revisa las sumas de los jurados asignados y cómo se decide cada reconocimiento." },
+  winners: { title: "Ganadores de la jornada", description: "Resumen para el presentador: quién ganó, con cuántos puntos y cómo se decidió." },
   reports: { title: "Reportes de la jornada", description: "Descarga las calificaciones y consulta los cambios registrados por Coordinación y los jurados." },
 };
 
 export function AdminView({
-  state, day, setDay, section, contest, setContest, openResults, busy, ask, perform,
+  state, day, setDay, section, contest, setContest, openResults, openOverview, openWinners, busy, ask, perform,
 }: AdminProps) {
   const coverage = dayCoverage(state, day);
   const groups = resultGroups(state, day);
@@ -44,7 +48,7 @@ export function AdminView({
       ) : <PageIntro eyebrow="Coordinación" {...sectionCopy[section]} />}
       <div className="section-toolbar">
         <DayPicker day={day} onChange={setDay} />
-        {section !== "reports" && (
+        {section !== "reports" && section !== "winners" && (
           <button type="button" className="button button-secondary" onClick={() => downloadGrades(state, day, groups)}>
             <ArrowDownToLine size={17} aria-hidden="true" /> Exportar CSV
           </button>
@@ -68,7 +72,7 @@ export function AdminView({
             <div className="panel-stack">
               <JurorCoverage coverage={coverage} />
               <Workflow state={state} day={day} coverage={coverage} groups={groups}
-                openResults={openResults} {...actions} />
+                openResults={openResults} openWinners={openWinners} {...actions} />
             </div>
           </div>
         </>
@@ -76,6 +80,10 @@ export function AdminView({
       {section === "delegations" && <DelegationList day={day} coverage={coverage} />}
       {section === "results" && (
         <AdminResults key={day} state={state} day={day} dayState={dayState} groups={groups} contest={contest} setContest={setContest} {...actions} />
+      )}
+      {section === "winners" && (
+        <AdminWinners day={day} dayState={dayState} groups={groups}
+          expected={coverage.expected} completed={coverage.sheets.length} openOverview={openOverview} openResults={openResults} />
       )}
       {section === "reports" && <AdminReports state={state} day={day} groups={groups} />}
     </>
@@ -161,8 +169,9 @@ function JurorCoverage({ coverage }: { coverage: Coverage }) {
   );
 }
 
-function Workflow({ state, day, coverage, groups, openResults, busy, ask }: Actions & {
-  state: DemoState; day: DayId; coverage: Coverage; groups: ResultGroup[]; openResults: (contest?: ContestId) => void;
+function Workflow({ state, day, coverage, groups, openResults, openWinners, busy, ask }: Actions & {
+  state: DemoState; day: DayId; coverage: Coverage; groups: ResultGroup[];
+  openResults: (contest?: ContestId) => void; openWinners: () => void;
 }) {
   const { closedAt, validatedAt } = state.days[day];
   const missing = coverage.expected - coverage.sheets.length;
@@ -193,24 +202,24 @@ function Workflow({ state, day, coverage, groups, openResults, busy, ask }: Acti
         ) : (
           <>
             <p>{validatedAt
-              ? `Ganadores validados el ${stamp(validatedAt)}. Puedes consultarlos en Resultados.`
+              ? `Ganadores validados el ${stamp(validatedAt)}. El resumen para el presentador está listo.`
               : missing > 0
                 ? `Faltan ${missing} fichas. Habilita la edición para que los jurados puedan completarlas antes de validar.`
                 : pendingTie
                 ? "Hay empates pendientes. Registra una decisión de Coordinación en Resultados antes de validar."
                 : "Las notas están bloqueadas. Ya puedes validar los ganadores de esta jornada."}</p>
             {validatedAt ? (
-              <button className="button button-primary" type="button" onClick={() => openResults()}>
-                <ArrowRight size={17} aria-hidden="true" /> Ver resultados
+              <button className="button button-primary" type="button" onClick={openWinners}>
+                <ArrowRight size={17} aria-hidden="true" /> Ver ganadores
               </button>
             ) : (
               <button className="button button-primary" type="button" disabled={busy || missing > 0}
                 onClick={() => pendingTie ? openResults(pendingTie.contest.id) : ask({
                   title: `¿Validar los ${groups.length} ganadores de ${JORNADAS[day].name}?`,
-                  description: "Los ganadores quedarán marcados como validados en Resultados.",
+                  description: "Los resultados quedarán validados y se habilitará el resumen para el presentador.",
                   action: { type: "validate", day },
                   label: "Validar ganadores",
-                  success: "Ganadores validados. Puedes consultarlos en Resultados.",
+                  success: "Ganadores validados. El resumen ya está disponible en Ganadores.",
                 })}>
                 <ShieldCheck size={17} aria-hidden="true" /> {pendingTie ? "Revisar empates" : "Validar ganadores"}
               </button>

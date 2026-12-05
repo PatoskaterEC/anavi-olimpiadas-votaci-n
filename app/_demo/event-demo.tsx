@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardList,
-  Database, FileText, Flag, LayoutDashboard, LoaderCircle, LogOut, PanelLeftClose, PanelLeftOpen, Trophy, UserRound, UsersRound, X,
+  Database, FileText, Flag, LayoutDashboard, LoaderCircle, LogOut, Mic, PanelLeftClose, PanelLeftOpen, Trophy, UserRound, UsersRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
 import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState, type JurorId, type SaveAction } from "@/lib/anavi/event";
@@ -19,6 +19,7 @@ const adminLinks = [
   { id: "overview", name: "Vista general", icon: LayoutDashboard },
   { id: "delegations", name: "Delegaciones", icon: Flag },
   { id: "results", name: "Resultados", icon: Trophy },
+  { id: "winners", name: "Ganadores", icon: Mic },
   { id: "reports", name: "Reportes", icon: FileText },
 ] as const;
 
@@ -298,6 +299,7 @@ export function EventDemo({ browserStorage, account, onSignOut }: {
               state={state} day={day} setDay={setDay} section={section as AdminSection}
               contest={contest} setContest={setContest}
               openResults={(id) => { if (id) setContest(id); navigate("results"); }}
+              openOverview={() => navigate("overview")} openWinners={() => navigate("winners")}
               busy={busy} ask={setConfirmation} perform={perform}
             />
           )}
