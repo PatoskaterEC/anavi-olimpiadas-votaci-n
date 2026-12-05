@@ -1,13 +1,15 @@
-import { Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
   JORNADAS, actorName, contestEntries, contestsFor, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
   type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
 import type { Draft, useAutosave } from "./autosave";
+import { criterionGuidance } from "./criterion-guidance";
 import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, stamp } from "./ui";
 
 const draftStatus = { incomplete: "Faltan criterios", queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
+const contestLabel = (contest: Contest) => contest.id === "embajador" ? "Embajador Cultural" : contest.shortName;
 
 export type ScoringSelection = {
   contestId: ContestId;
@@ -27,6 +29,8 @@ type JurorProps = {
 export function JurorView({ state, juror, day, setDay, autosave, scoring, selectContest }: JurorProps) {
   const coverage = dayCoverage(state, day);
   const [code, setCode] = useState(coverage.delegations[0].code);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const advancing = useRef(false);
   const { drafts, update } = autosave;
 
   const { contestId, paradeContestId } = scoring;
@@ -39,9 +43,21 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
   const showLineup = contestEntries("show", day, state);
   const lineup = contestEntries(contestId, day, state);
   const entry = lineup.find((item) => item.members.some((member) => member.code === code)) ?? lineup[0];
+  const nextContest = show ? undefined : paradeContests
+    .slice(paradeContests.findIndex((item) => item.id === contestId) + 1)
+    .find((item) => contestEntries(item.id, day, state).some((candidate) =>
+      candidate.members.some((member) => member.code === code),
+    ));
   const key = sheetKey(juror, entry.code, contestId);
   const countOn = coverage.sheets.length;
   const showSaved = coverage.sheets.filter((sheet) => sheet.contest === "show").length;
+
+  useEffect(() => {
+    if (!advancing.current) return;
+    advancing.current = false;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, [contestId]);
 
   function updateDraft(draft: Omit<Draft, "status"> | null, delay = 0) {
     update(juror, key, { delegation: entry.code, contest: contestId }, draft, delay);
@@ -86,7 +102,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
             <div className="rubric-tabs" role="group" aria-label="Certamen del desfile">
               {paradeContests.map((item) => (
                 <button type="button" key={item.id} aria-pressed={item.id === contestId} onClick={() => selectContest(item.id)}>
-                  <span>{item.id === "embajador" ? "Embajador Cultural" : item.shortName}</span>
+                  <span>{contestLabel(item)}</span>
                   <ScoringProgress
                     saved={coverage.sheets.filter((sheet) => sheet.contest === item.id).length}
                     expected={contestEntries(item.id, day, state).length}
@@ -126,7 +142,16 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
               <div><h2>{entry.country}</h2><p>{entry.course} · Nivel {entry.level}</p></div>
             </div>
             <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
-              draft={drafts[key]} setDraft={updateDraft} locked={locked} />
+              draft={drafts[key]} setDraft={updateDraft} locked={locked} headingRef={heading} />
+            {nextContest && (
+              <div className="score-next">
+                <p>Sigues con <strong>{entry.country}</strong></p>
+                <button className="button button-secondary" type="button"
+                  onClick={() => { advancing.current = true; selectContest(nextContest.id); }}>
+                  Siguiente: {contestLabel(nextContest)} <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </section>
         </div>
       </div>
@@ -151,7 +176,7 @@ function ScoringProgress({ saved, expected }: { saved: number; expected: number 
 }
 
 function ScoreEditor({
-  entry, contest, sheet, draft, setDraft, locked,
+  entry, contest, sheet, draft, setDraft, locked, headingRef,
 }: {
   entry: ContestEntry;
   contest: Contest;
@@ -159,6 +184,7 @@ function ScoreEditor({
   draft?: Draft;
   setDraft: (draft: Omit<Draft, "status"> | null, delay?: number) => void;
   locked: boolean;
+  headingRef: Ref<HTMLHeadingElement>;
 }) {
   const scores = draft?.scores ?? sheet?.scores ?? contest.criteria.map(() => null);
   const points = scores.filter((score): score is number => score !== null);
@@ -181,25 +207,32 @@ function ScoreEditor({
     <div className="rubric">
       <div className="rubric-heading">
         <ContestIcon contest={contest} />
-        <div><h3>{contest.name}</h3><p>{contest.criteria.length} criterios · Máximo {max} puntos</p></div>
+        <div><h3 ref={headingRef} tabIndex={-1}>{contest.name}</h3><p>{contest.criteria.length} criterios · Máximo {max} puntos</p></div>
         <span role="status"><Badge tone={draft || !sheet ? "waiting" : "good"}>{badge}</Badge></span>
       </div>
       {contest.note && <p className="rubric-note">{contest.note}</p>}
       {entry.members.length > 1 && <p className="rubric-note">Califica la presentación en conjunto. Esta ficha cuenta una sola vez para ambos cursos.</p>}
       <div className="criteria">
-        {contest.criteria.map((criterion, index) => (
-          <div className="criterion-row" key={`${contest.id}:${criterion.name}`} role="group" aria-labelledby={`criterion-${index}`}>
-            <div id={`criterion-${index}`}><strong>{criterion.name}</strong><small>De 0 a {criterion.max} puntos</small></div>
-            <div className="score-values">
-              {Array.from({ length: criterion.max + 1 }, (_, score) => (
-                <button type="button" key={score} aria-label={`${criterion.name}: ${score} de ${criterion.max}`}
-                  aria-pressed={scores[index] === score} disabled={locked || saving || stale} onClick={() => choose(index, score)}>
-                  {score}
-                </button>
-              ))}
+        {contest.criteria.map((criterion, index) => {
+          const description = criterionGuidance[contest.id]?.[criterion.name];
+          return (
+            <div className="criterion-row" key={`${contest.id}:${criterion.name}`} role="group" aria-labelledby={`criterion-${index}`}
+              aria-describedby={description ? `criterion-description-${index}` : undefined}>
+              <div>
+                <strong id={`criterion-${index}`}>{criterion.name}</strong>
+                {description && <p id={`criterion-description-${index}`}>{description}</p>}
+              </div>
+              <div className="score-values">
+                {Array.from({ length: criterion.max + 1 }, (_, score) => (
+                  <button type="button" key={score} aria-label={`${criterion.name}: ${score} de ${criterion.max}`}
+                    aria-pressed={scores[index] === score} disabled={locked || saving || stale} onClick={() => choose(index, score)}>
+                    {score}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       {stale && <p className="draft-warning" role="alert">Esta ficha cambió en otra sesión. Descarta el borrador para ver los puntos guardados.</p>}
       {!stale && draft?.status === "failed" && <p className="draft-warning" role="alert">No se guardaron los cambios. {draft.error}</p>}

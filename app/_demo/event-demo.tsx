@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardList,
-  Database, FileText, Flag, LayoutDashboard, LoaderCircle, LogOut, Trophy, UserRound, UsersRound, X,
+  Database, FileText, Flag, LayoutDashboard, LoaderCircle, LogOut, PanelLeftClose, PanelLeftOpen, Trophy, UserRound, UsersRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
 import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState, type JurorId, type SaveAction } from "@/lib/anavi/event";
@@ -75,6 +75,7 @@ export function EventDemo({ browserStorage, account, onSignOut }: {
   const [preferredDay, setDay] = useState<DayId>("primaria");
   const [selection, setSelection] = useState<{ actor: Actor; section: Section }>();
   const [showRules, setShowRules] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [contest, setContest] = useState<ContestId>("uniforme");
   const [scoring, setScoring] = useState<Partial<Record<JurorId, ScoringSelection>>>({});
   const [snapshots, setSnapshots] = useState<Partial<Record<Actor, DemoState>>>({});
@@ -199,9 +200,9 @@ export function EventDemo({ browserStorage, account, onSignOut }: {
   }
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-sidebar-hidden={!sidebarOpen || undefined}>
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <aside className="sidebar">
+      <aside className="sidebar" id="menu-lateral" hidden={!sidebarOpen}>
         <button className="brand" type="button" onClick={() => navigate(links[0].id)} aria-label="Inicio de Olimpiadas ANAVI">
           <span className="brand-mark"><Image src="/anavi-emblema.png" alt="" width={24} height={38} unoptimized /></span>
           <span>
@@ -228,10 +229,17 @@ export function EventDemo({ browserStorage, account, onSignOut }: {
       </aside>
       <div className="main-shell">
         <header className="topbar">
-          <div className="breadcrumbs" aria-label="Ubicación">
-            <span>{isAdmin ? "Coordinación" : state ? actorName(actor, state) : account?.name ?? actorName(actor)}</span>
-            <ChevronRight size={15} aria-hidden="true" />
-            <strong>{activeName}</strong>
+          <div className="topbar-context">
+            <button className="icon-button sidebar-toggle" type="button" aria-controls="menu-lateral" aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? "Ocultar menú" : "Mostrar menú"} title={sidebarOpen ? "Ocultar menú" : "Mostrar menú"}
+              onClick={() => setSidebarOpen(!sidebarOpen)}>
+              {sidebarOpen ? <PanelLeftClose size={19} aria-hidden="true" /> : <PanelLeftOpen size={19} aria-hidden="true" />}
+            </button>
+            <div className="breadcrumbs" aria-label="Ubicación">
+              <span>{isAdmin ? "Coordinación" : state ? actorName(actor, state) : account?.name ?? actorName(actor)}</span>
+              <ChevronRight size={15} aria-hidden="true" />
+              <strong>{activeName}</strong>
+            </div>
           </div>
           <div className="topbar-controls">
             {portal ? <button type="button" className="button button-secondary" disabled={busy || saving} onClick={endSession}>
