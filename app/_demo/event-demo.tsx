@@ -253,7 +253,6 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
               state={state} day={day} setDay={setDay} section={section as AdminSection}
               contest={contest} setContest={setContest}
               openResults={(id) => { if (id) setContest(id); navigate("results"); }}
-              openReports={() => navigate("reports")}
               busy={busy} ask={setConfirmation} perform={perform}
             />
           )}

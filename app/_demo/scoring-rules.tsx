@@ -75,7 +75,7 @@ export function ScoringRules() {
           <li><strong>Puntuación.</strong> Cada jurado completa todos los criterios. Su subtotal es la suma de los criterios y el resultado final es la suma de los tres subtotales. La demo usa puntos enteros; falta confirmar si la escala oficial admitirá fracciones.</li>
           <li><strong>Fichas pendientes.</strong> Si falta una ficha, el grupo queda incompleto. Los resultados parciales son internos y todavía no hay ganador.</li>
           <li><strong>Empates.</strong> Si el total coincide, compara la suma de los tres jurados en el primer criterio de desempate y continúa en el orden indicado. Si el empate persiste, queda pendiente: el sistema no elige por orden alfabético ni de desfile. En la demo Coordinación registra la decisión y el motivo con la edición bloqueada; el procedimiento oficial queda por ratificar.</li>
-          <li><strong>Guardado y validación.</strong> Al completar los criterios, la ficha se guarda automáticamente y cuenta en los resultados. Coordinación puede bloquear o habilitar la edición de la jornada. Para validar y habilitar el guion de premiación, deben estar guardadas todas las fichas y bloqueada la edición.</li>
+          <li><strong>Guardado y validación.</strong> Al completar los criterios, la ficha se guarda automáticamente y cuenta en los resultados. Coordinación puede bloquear o habilitar la edición de la jornada. Para validar a los ganadores, deben estar guardadas todas las fichas y bloqueada la edición. Los ganadores validados se consultan en Resultados.</li>
         </ol>
       </section>
       <section aria-labelledby="rules-jurors">

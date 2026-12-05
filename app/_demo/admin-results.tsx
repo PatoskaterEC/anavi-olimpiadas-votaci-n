@@ -58,7 +58,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
         <div className={`result-callout ${validated ? "callout-good" : "callout-info"}`}>
           <Trophy size={20} aria-hidden="true" />
           <div>
-            <p>{validated ? "Ganador: " : "Líder provisional: "}<strong>{winner.entry.country}</strong> · {winner.sum} pts</p>
+            <p>{validated ? "Ganador: " : "Líder provisional: "}<strong>{winner.entry.country}</strong> · {winner.entry.course} · {winner.sum} pts</p>
             {tieCriterion && (
               <small>Desempate por {tieCriterion}: {winner.criteria[criterionIndex]} puntos frente a {rows[1].criteria[criterionIndex]} de {rows[1].entry.country}.</small>
             )}
@@ -89,11 +89,14 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
               return (
                 <tr key={row.entry.code} className={winner === row ? "winner-row" : ""}>
                   <td>{rank ?? "—"}</td>
-                  <th scope="row"><span className="table-country"><EntryFlags entry={row.entry} /> {row.entry.country}
-                    {contest.scope === "jornada" && <small>N{row.entry.level}</small>}
-                    {row.entry.members.length > 1 && <small>Show conjunto</small>}
-                    {validated && winner === row && <Medal size={17} aria-label="Ganador" />}
-                  </span></th>
+                  <th scope="row">
+                    <span className="table-country"><EntryFlags entry={row.entry} /> {row.entry.country}
+                      {contest.scope === "jornada" && <small>N{row.entry.level}</small>}
+                      {row.entry.members.length > 1 && <small>Show conjunto</small>}
+                      {validated && winner === row && <Medal size={17} aria-label="Ganador" />}
+                    </span>
+                    <span className="result-course">{row.entry.course}</span>
+                  </th>
                   {row.sheets.map((sheet, index) => <td className="numeric" key={panel[index].id}>{sheet ? total(sheet.scores) : "—"}</td>)}
                   <td className="numeric"><strong>{row.sheets.some(Boolean) ? row.sum : "—"}</strong></td>
                 </tr>
@@ -110,7 +113,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
               <th key={index} className="numeric">{order + 1}. {contest.criteria[index].name}</th>
             ))}</tr></thead>
             <tbody>{rows.map((row) => (
-              <tr key={row.entry.code}><th scope="row">{row.entry.country}</th>
+              <tr key={row.entry.code}><th scope="row">{row.entry.country}<span className="result-course">{row.entry.course}</span></th>
                 {contest.tieBreak.map((index) => <td className="numeric" key={index}>{row.sheets.some(Boolean) ? row.criteria[index] : "—"}</td>)}
               </tr>
             ))}</tbody>

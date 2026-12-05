@@ -111,7 +111,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
         throw new DemoError("Resuelve los empates pendientes antes de validar ganadores.", 409);
       }
       day.validatedAt = at;
-      return record(state, actor, id, at, "Validó los 8 reconocimientos y habilitó el guion de premiación.");
+      return record(state, actor, id, at, "Validó los 8 reconocimientos de la jornada.");
     }
     default:
       throw new DemoError("Acción de demo desconocida.");

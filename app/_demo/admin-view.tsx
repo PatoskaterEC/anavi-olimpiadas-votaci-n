@@ -22,7 +22,6 @@ type AdminProps = Actions & {
   contest: ContestId;
   setContest: (contest: ContestId) => void;
   openResults: (contest?: ContestId) => void;
-  openReports: () => void;
 };
 
 const sectionCopy = {
@@ -32,7 +31,7 @@ const sectionCopy = {
 };
 
 export function AdminView({
-  state, day, setDay, section, contest, setContest, openResults, openReports, busy, ask, perform,
+  state, day, setDay, section, contest, setContest, openResults, busy, ask, perform,
 }: AdminProps) {
   const coverage = dayCoverage(state, day);
   const groups = resultGroups(state, day);
@@ -69,7 +68,7 @@ export function AdminView({
             <div className="panel-stack">
               <JurorCoverage coverage={coverage} />
               <Workflow state={state} day={day} coverage={coverage} groups={groups}
-                openResults={openResults} openReports={openReports} {...actions} />
+                openResults={openResults} {...actions} />
             </div>
           </div>
         </>
@@ -160,8 +159,8 @@ function JurorCoverage({ coverage }: { coverage: Coverage }) {
   );
 }
 
-function Workflow({ state, day, coverage, groups, openResults, openReports, busy, ask }: Actions & {
-  state: DemoState; day: DayId; coverage: Coverage; groups: ResultGroup[]; openResults: (contest?: ContestId) => void; openReports: () => void;
+function Workflow({ state, day, coverage, groups, openResults, busy, ask }: Actions & {
+  state: DemoState; day: DayId; coverage: Coverage; groups: ResultGroup[]; openResults: (contest?: ContestId) => void;
 }) {
   const { closedAt, validatedAt } = state.days[day];
   const missing = coverage.expected - coverage.sheets.length;
@@ -191,31 +190,31 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
         ) : (
           <>
             <p>{validatedAt
-              ? `Ganadores validados el ${stamp(validatedAt)}. El guion de premiación está disponible.`
+              ? `Ganadores validados el ${stamp(validatedAt)}. Puedes consultarlos en Resultados.`
               : missing > 0
                 ? `Faltan ${missing} fichas. Habilita la edición para que los jurados puedan completarlas antes de validar.`
                 : pendingTie
                 ? "Hay empates pendientes. Registra una decisión de Coordinación en Resultados antes de validar."
-                : "Las notas están bloqueadas. Valida los ganadores para habilitar el guion de premiación."}</p>
+                : "Las notas están bloqueadas. Ya puedes validar los ganadores de esta jornada."}</p>
             {validatedAt ? (
-              <button className="button button-primary" type="button" onClick={openReports}>
-                <ArrowRight size={17} aria-hidden="true" /> Ver guion de premiación
+              <button className="button button-primary" type="button" onClick={() => openResults()}>
+                <ArrowRight size={17} aria-hidden="true" /> Ver resultados
               </button>
             ) : (
               <button className="button button-primary" type="button" disabled={busy || missing > 0}
                 onClick={() => pendingTie ? openResults(pendingTie.contest.id) : ask({
                   title: `¿Validar los ${groups.length} ganadores de ${JORNADAS[day].name}?`,
-                  description: "Se habilitará el guion para que Coordinación pueda compartirlo con el animador.",
+                  description: "Los ganadores quedarán marcados como validados en Resultados.",
                   action: { type: "validate", day },
                   label: "Validar ganadores",
-                  success: "Ganadores validados. El guion está disponible en Reportes.",
+                  success: "Ganadores validados. Puedes consultarlos en Resultados.",
                 })}>
                 <ShieldCheck size={17} aria-hidden="true" /> {pendingTie ? "Revisar empates" : "Validar ganadores"}
               </button>
             )}
             <button type="button" className="text-button" disabled={busy} onClick={() => ask({
               title: `¿Habilitar la edición de ${JORNADAS[day].name}?`,
-              description: "Las fichas guardadas se conservan. Si ya había desempates manuales o un guion validado, se retirarán para que puedas revisar los resultados de nuevo.",
+              description: "Las fichas guardadas se conservan. Se retirarán las decisiones de desempate y la validación previa de los resultados.",
               action: { type: "reopen-day", day },
               label: "Habilitar edición",
               success: "Edición habilitada. Los jurados pueden guardar cambios.",

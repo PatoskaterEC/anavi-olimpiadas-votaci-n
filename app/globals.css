@@ -444,6 +444,7 @@ small { font-size: .86em; }
 .callout-waiting { background: var(--gold); color: #78501f; }
 .result-callout small { display: block; margin-top: 3px; }
 .winner-row { background: #f4f7fd; }
+.result-course { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .tie-details { border-top: 1px solid var(--line); color: var(--muted); }
 .tie-details summary { display: flex; align-items: center; gap: 7px; min-height: 41px; padding: 7px 17px; font-size: 11px; font-weight: 800; list-style: none; }
 .tie-details summary::-webkit-details-marker { display: none; }
@@ -455,16 +456,9 @@ small { font-size: .86em; }
 .tie-form-fields label { display: grid; gap: 3px; flex: 1 1 170px; color: var(--muted); font-size: 11px; font-weight: 800; }
 .tie-form-fields input, .tie-form-fields select { width: 100%; min-height: 44px; border: 1px solid #ccd5e7; border-radius: 8px; padding: 6px 8px; color: var(--ink); font-size: 13px; }
 
-.report-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .report-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 17px; }
-.report-card p { flex-grow: 1; margin-top: 0; }
-.report-card .button, .report-card .badge { margin-top: 5px; }
-.award-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 17px 17px; }
-.award { display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-.award h3 { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 850; }
-.award p:not(.eyebrow) { color: var(--muted); font-size: 11px; }
-.award-main { background: #fff9ef; border-color: #f8e1bf; }
-.award-main .eyebrow { color: #86501e; }
+.report-card p { margin-top: 0; }
+.report-card .button { margin-top: 5px; }
 .activity .panel-heading > svg { color: var(--muted); }
 .activity ul { max-height: 350px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .activity li { display: grid; grid-template-columns: minmax(104px, 18%) minmax(0, 1fr); gap: 9px; padding: 9px 17px; border-top: 1px solid var(--line); font-size: 12px; }
@@ -648,7 +642,6 @@ small { font-size: .86em; }
   .contest-name .contest-icon { flex-basis: 28px; width: 28px; height: 28px; }
   .contest-name .contest-icon svg { width: 16px; height: 16px; }
   .data-table th, .data-table td { padding-inline: 9px; }
-  .report-cards, .award-list { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 410px) {
@@ -685,15 +678,4 @@ small { font-size: .86em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-}
-
-@media print {
-  @page { margin: 13mm; }
-  .workspace:has(.print-report) { display: block; min-height: 0; background: #fff; }
-  .workspace:has(.print-report) :is(.sidebar, .topbar, .page-intro, .section-toolbar, .report-cards, .activity, .notice, .skip-link, .connection-status) { display: none; }
-  .workspace:has(.print-report) .content { max-width: none; padding: 0; }
-  .print-report { border: 0; box-shadow: none; }
-  .print-report .panel-heading, .award-list { padding-inline: 0; }
-  .award-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .award { break-inside: avoid; }
 }

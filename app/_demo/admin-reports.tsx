@@ -1,7 +1,7 @@
-import { ArrowDownToLine, Clock3, FileSpreadsheet, LockKeyhole, Printer, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowDownToLine, Clock3, FileSpreadsheet } from "lucide-react";
 import { JORNADAS, actorName, jurorsFor, maxScore, total, type DayId, type DemoState } from "@/lib/anavi/event";
 import type { ResultGroup } from "@/lib/anavi/results";
-import { Badge, EntryFlags, stamp } from "./ui";
+import { stamp } from "./ui";
 
 export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup[]) {
   const panel = jurorsFor(day);
@@ -36,53 +36,17 @@ export function downloadGrades(state: DemoState, day: DayId, groups: ResultGroup
 }
 
 export function AdminReports({ state, day, groups }: { state: DemoState; day: DayId; groups: ResultGroup[] }) {
-  const validatedAt = state.days[day].validatedAt;
   const history = state.audit.filter((entry) => entry.day === day);
   return (
     <div className="panel-stack">
-      <div className="report-cards">
-        <section className="panel report-card">
-          <span className="stat-icon stat-teal"><FileSpreadsheet size={20} aria-hidden="true" /></span>
-          <h2>Calificaciones de {JORNADAS[day].name}</h2>
-          <p>Incluye los puntos por criterio, jurado, certamen, nivel y delegación. El CSV se puede abrir en Excel.</p>
-          <button type="button" className="button button-secondary" onClick={() => downloadGrades(state, day, groups)}>
-            <ArrowDownToLine size={17} aria-hidden="true" /> Exportar CSV
-          </button>
-        </section>
-        <section className="panel report-card">
-          <span className="stat-icon stat-gold"><Trophy size={20} aria-hidden="true" /></span>
-          <h2>Guion de premiación</h2>
-          <p>{validatedAt ? "Los ocho reconocimientos están listos para el animador. Puedes imprimir el guion o guardarlo como PDF." :
-            "Valida los ganadores de la jornada para habilitar el guion del animador."}</p>
-          {validatedAt ? (
-            <button type="button" className="button button-primary" onClick={() => window.print()}>
-              <Printer size={17} aria-hidden="true" /> Imprimir o guardar PDF
-            </button>
-          ) : <Badge tone="waiting"><LockKeyhole size={14} aria-hidden="true" /> Pendiente de validación</Badge>}
-        </section>
-      </div>
-      {validatedAt && (
-        <section className="panel print-report" aria-label="Guion para el animador">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Olimpiadas ANAVI 2026–2027 · Demostración</p>
-              <h2>Guion de premiación · {JORNADAS[day].name}</h2>
-              <p>Sábado 05 de diciembre de 2026 · Validado el {stamp(validatedAt)}</p>
-            </div>
-            <Badge tone="good"><ShieldCheck size={15} aria-hidden="true" /> Validado</Badge>
-          </div>
-          <div className="award-list">
-            {groups.map(({ id, contest, label, winner }) => winner && (
-              <article key={id} className={`award ${contest.id === "show" ? "award-main" : ""}`}>
-                <p className="eyebrow">{contest.name} · {label}</p>
-                <h3><EntryFlags entry={winner.entry} /> {winner.entry.country}</h3>
-                <p>{winner.entry.course} · {winner.sum} puntos</p>
-                <p>{contest.prize}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className="panel report-card">
+        <span className="stat-icon stat-teal"><FileSpreadsheet size={20} aria-hidden="true" /></span>
+        <h2>Calificaciones de {JORNADAS[day].name}</h2>
+        <p>Incluye los puntos por criterio, jurado, certamen, nivel y delegación. El CSV se puede abrir en Excel.</p>
+        <button type="button" className="button button-secondary" onClick={() => downloadGrades(state, day, groups)}>
+          <ArrowDownToLine size={17} aria-hidden="true" /> Exportar CSV
+        </button>
+      </section>
       <section className="panel activity">
         <div className="panel-heading"><div><h2>Bitácora de actividad</h2><p>Fecha, responsable y cambios de esta jornada.</p></div><Clock3 size={19} aria-hidden="true" /></div>
         {history.length ? (
