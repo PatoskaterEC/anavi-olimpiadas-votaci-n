@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardCheck, ClipboardList,
+  BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ClipboardList,
   Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
@@ -23,11 +23,10 @@ const adminLinks = [
 
 const jurorLinks = [
   { id: "score", name: "Calificar", icon: ClipboardList },
-  { id: "progress", name: "Mi avance", icon: ClipboardCheck },
 ] as const;
 
 const rulesLink = { id: "rules", name: "Reglas de calificación", icon: BookOpen } as const;
-type Section = AdminSection | "score" | "progress";
+type Section = AdminSection | "score";
 type Notice = { tone: "good" | "error"; text: string };
 
 const viewChanged = "anavi-view-changed";
@@ -245,8 +244,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
           {state && !isAdmin && (
             <div hidden={showRules}>
               <JurorView key={`${actor}:${day}`} state={state} juror={actor} day={day} setDay={setDay}
-                section={section === "progress" ? "progress" : "score"}
-                navigate={navigate} autosave={autosave}
+                autosave={autosave}
                 scoring={scoring[actor] ?? defaultScoring}
                 selectContest={(contestId) => setScoring((previous) => ({
                   ...previous,
