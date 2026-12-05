@@ -1,4 +1,4 @@
-import { DAY_IDS, DELEGATIONS, DEMO_SCHEMA_VERSION, JOINT_SHOW, jurorsFor, sheetKey, type DayId, type DemoState } from "./event";
+import { DELEGATIONS, DEMO_SCHEMA_VERSION, JOINT_SHOW, jurorsFor, sheetKey, type DayId, type DemoState } from "./event";
 
 export function migrateDemoState(state: DemoState) {
   const version = state.schemaVersion ?? 1;
@@ -22,14 +22,14 @@ function archiveIndividualShows(state: DemoState) {
     delete state.sheets[key];
   }
 
-  state.days[JOINT_SHOW.day] = { confirmed: {}, closedAt: null, validatedAt: null, resolutions: {} };
+  state.days[JOINT_SHOW.day] = { closedAt: null, validatedAt: null, resolutions: {} };
   state.revision++;
   state.audit.unshift({
     id: state.revision,
     day: JOINT_SHOW.day,
     actor: "admin",
     at: new Date().toISOString(),
-    detail: `Se archivaron ${individualShows.length} fichas individuales de Show Artístico de ${JOINT_SHOW.country}. Califica la presentación conjunta y vuelve a confirmar las hojas de Primaria.`,
+    detail: `Se archivaron ${individualShows.length} fichas individuales de Show Artístico de ${JOINT_SHOW.country}. Califica la presentación conjunta.`,
   });
 }
 
@@ -51,17 +51,6 @@ function assignNamedJurors(state: DemoState) {
     changedDays.add(day);
   }
 
-  for (const day of DAY_IDS) {
-    const confirmed = state.days[day].confirmed;
-    for (const [id, at] of Object.entries(confirmed)) {
-      const juror = namedJuror(day, id);
-      if (!juror) continue;
-      confirmed[juror] ??= at;
-      delete (confirmed as Record<string, string | undefined>)[id];
-      changedDays.add(day);
-    }
-  }
-
   for (const entry of state.audit) {
     const juror = namedJuror(entry.day, entry.actor);
     if (juror) entry.actor = juror;
@@ -73,7 +62,7 @@ function assignNamedJurors(state: DemoState) {
       day,
       actor: "admin",
       at: new Date().toISOString(),
-      detail: "Las fichas y confirmaciones previas de la demo se conservaron según el orden del panel de esta jornada.",
+      detail: "Las fichas previas de la demo se conservaron según el orden del panel de esta jornada.",
     });
   }
 }

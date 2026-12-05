@@ -7,8 +7,9 @@ import {
   Database, FileText, Flag, LayoutDashboard, LoaderCircle, Trophy, UserRound, X,
 } from "lucide-react";
 import { accessBrowserDemo, BROWSER_DEMO_KEY } from "@/lib/anavi/browser-storage";
-import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState } from "@/lib/anavi/event";
+import { actorName, DAY_IDS, isJuror, JORNADAS, JURORS, jurorDays, type Actor, type ContestId, type DayId, type DemoAction, type DemoState, type JurorId, type SaveAction } from "@/lib/anavi/event";
 import { AdminView, type AdminSection } from "./admin-view";
+import { useAutosave } from "./autosave";
 import { JurorView } from "./juror-view";
 import { ScoringRules } from "./scoring-rules";
 import { ConfirmDialog, TrackBanner, type Confirmation } from "./ui";
@@ -55,6 +56,12 @@ async function requestState(actor: Actor, options: RequestInit = {}): Promise<De
   return data;
 }
 
+function sendAction(actor: Actor, action: DemoAction, browserStorage: boolean) {
+  return browserStorage ? accessBrowserDemo(actor, action) : requestState(actor, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+  });
+}
+
 export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
   const actor = useSyncExternalStore(subscribeToView, browserActor, defaultActor);
   const [preferredDay, setDay] = useState<DayId>("primaria");
@@ -85,6 +92,12 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
       return { ...previous, [role]: next };
     });
   }, [browserStorage]);
+
+  const autosave = useAutosave(async (juror: JurorId, action: SaveAction) => {
+    const next = await sendAction(juror, action, browserStorage);
+    storeSnapshot(juror, next);
+    if (juror === actor) setLoadError(null);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -148,11 +161,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
     pending.current = true;
     setBusy(true);
     try {
-      const next = browserStorage
-        ? await accessBrowserDemo(actor, action)
-        : await requestState(actor, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
-        });
+      const next = await sendAction(actor, action, browserStorage);
       storeSnapshot(actor, next);
       setLoadError(null);
       setNotice({ tone: "good", text: success });
@@ -235,7 +244,7 @@ export function EventDemo({ browserStorage }: { browserStorage: boolean }) {
             <div hidden={showRules}>
               <JurorView key={`${actor}:${day}`} state={state} juror={actor} day={day} setDay={setDay}
                 section={section === "progress" ? "progress" : "score"}
-                navigate={navigate} busy={busy} ask={setConfirmation} perform={perform}
+                navigate={navigate} autosave={autosave}
               />
             </div>
           )}

@@ -560,11 +560,9 @@ small { font-size: .86em; }
 .connection-status span { flex: 1; }
 .draft-warning { margin-top: 8px; color: #815420; font-size: 11px; }
 
-.juror-summary { display: grid; grid-template: "summary action" auto "bar action" auto / minmax(0, 1fr) auto; gap: 9px 16px; align-items: center; padding: 17px; }
-.summary-main { grid-area: summary; display: flex; align-items: center; gap: 10px; }
-.juror-summary .progress-track { grid-area: bar; max-width: 470px; }
-.juror-summary .button { grid-area: action; }
-.juror-summary .draft-warning { grid-column: 1 / -1; margin: 0; }
+.juror-summary { display: grid; gap: 9px; padding: 17px; }
+.summary-main { display: flex; align-items: center; gap: 10px; }
+.juror-summary .progress-track { max-width: 470px; }
 .review-row { display: grid; grid-template-columns: minmax(125px, 19%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 17px; border-top: 1px solid var(--line); }
 .review-delegation { display: flex; align-items: center; gap: 7px; }
 .review-delegation h3 { font-size: 12px; font-weight: 850; }
@@ -651,8 +649,6 @@ small { font-size: .86em; }
   .contest-name .contest-icon svg { width: 16px; height: 16px; }
   .data-table th, .data-table td { padding-inline: 9px; }
   .report-cards, .award-list { grid-template-columns: minmax(0, 1fr); }
-  .juror-summary { grid-template: "summary" auto "bar" auto "action" auto / minmax(0, 1fr); }
-  .juror-summary .button { justify-self: start; }
 }
 
 @media (max-width: 410px) {

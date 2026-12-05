@@ -56,8 +56,9 @@ export function AdminView({
           <div className="stats-grid">
             <Stat icon={ClipboardList} tone="blue" label="Fichas registradas" value={coverage.sheets.length}
               max={coverage.expected} detail={`${Math.round(coverage.sheets.length / coverage.expected * 100)} % de la jornada`} progress />
-            <Stat icon={UsersRound} tone="teal" label="Hojas confirmadas" value={coverage.confirmed}
-              max={coverage.jurors.length} detail="Jurados que enviaron su hoja" />
+            <Stat icon={UsersRound} tone="teal" label="Jurados al día"
+              value={coverage.jurors.filter((juror) => juror.count === coverage.perJuror).length}
+              max={coverage.jurors.length} detail="Con todas sus fichas guardadas" />
             <Stat icon={FlagIcon} tone="violet" label="Delegaciones" value={coverage.delegations.length}
               detail={`Niveles ${JORNADAS[day].levels.join(" y ")}`} />
             <Stat icon={Trophy} tone="gold" label="Reconocimientos" value={groups.length}
@@ -66,7 +67,7 @@ export function AdminView({
           <div className="overview-grid">
             <ContestCoverage coverage={coverage} eventCount={Object.keys(state.sheets).length} onSelect={openResults} />
             <div className="panel-stack">
-              <JurorCoverage day={day} coverage={coverage} closed={Boolean(dayState.closedAt)} {...actions} />
+              <JurorCoverage coverage={coverage} />
               <Workflow state={state} day={day} coverage={coverage} groups={groups}
                 openResults={openResults} openReports={openReports} {...actions} />
             </div>
@@ -137,34 +138,21 @@ function ContestCoverage({ coverage, eventCount, onSelect }: {
   );
 }
 
-function JurorCoverage({ day, coverage, closed, busy, ask }: Actions & { day: DayId; coverage: Coverage; closed: boolean }) {
+function JurorCoverage({ coverage }: { coverage: Coverage }) {
   return (
     <section className="panel juror-coverage">
-      <div className="panel-heading"><div><h2>Hojas de jurados</h2><p>Una hoja digital por jurado.</p></div></div>
+      <div className="panel-heading"><div><h2>Avance de jurados</h2><p>Fichas guardadas por cada jurado.</p></div></div>
       <ul className="juror-list">
         {coverage.jurors.map((juror) => (
           <li key={juror.id} className="juror-coverage-row">
             <span className="juror-avatar" aria-hidden="true">{juror.initials}</span>
             <span className="juror-coverage-name">
               <strong>{juror.name}</strong>
-              <small>{juror.count} / {coverage.perJuror} fichas{juror.confirmedAt && ` · ${stamp(juror.confirmedAt)}`}</small>
+              <small>{juror.count} / {coverage.perJuror} fichas</small>
             </span>
-            <Badge tone={juror.confirmedAt ? "good" : "waiting"}>
-              {juror.confirmedAt ? "Confirmada" : juror.count === coverage.perJuror ? "Por confirmar" : "En curso"}
+            <Badge tone={juror.count === coverage.perJuror ? "good" : "waiting"}>
+              {juror.count === coverage.perJuror ? "Completo" : "En curso"}
             </Badge>
-            {juror.confirmedAt && !closed && (
-              <button className="icon-button" type="button" disabled={busy} title={`Reabrir hoja de ${juror.name}`}
-                aria-label={`Reabrir hoja de ${juror.name}`}
-                onClick={() => ask({
-                  title: `¿Reabrir la hoja de ${juror.name}?`,
-                  description: "Se conservan sus fichas. El jurado podrá editar sus puntos y confirmar la hoja de nuevo.",
-                  action: { type: "reopen-sheet", day, juror: juror.id },
-                  label: "Reabrir hoja",
-                  success: `Hoja de ${juror.name} reabierta.`,
-                })}>
-                <RotateCcw size={16} aria-hidden="true" />
-              </button>
-            )}
           </li>
         ))}
       </ul>
@@ -181,31 +169,32 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
   return (
     <section className="panel workflow">
       <div className="panel-heading">
-        <div><h2>Cierre y validación</h2></div>
-        <Badge tone={validatedAt ? "good" : "info"}>{validatedAt ? "Validada" : closedAt ? "Cerrada" : "En calificación"}</Badge>
+        <div><h2>Edición y validación</h2></div>
+        <Badge tone={validatedAt ? "good" : "info"}>{validatedAt ? "Validada" : closedAt ? "Edición bloqueada" : "En calificación"}</Badge>
       </div>
       <div className="workflow-body">
         {!closedAt ? (
           <>
-            <p>{coverage.confirmed === coverage.jurors.length
-              ? "Las tres hojas están confirmadas. Ya puedes cerrar la jornada."
-              : "Las tres hojas deben estar completas y confirmadas para cerrar la jornada."}</p>
-            <button className="button button-primary" type="button" disabled={busy || coverage.confirmed !== coverage.jurors.length}
+            <p>{missing > 0 ? `Faltan ${missing} fichas. Puedes bloquear la edición temporalmente y habilitarla más tarde.`
+              : "Todas las fichas están guardadas. Bloquea la edición para validar los ganadores."}</p>
+            <button className="button button-primary" type="button" disabled={busy}
               onClick={() => ask({
-                title: `¿Cerrar la jornada de ${JORNADAS[day].name}?`,
-                description: "Se bloqueará la edición de las calificaciones. Después podrás revisar y validar los ganadores.",
+                title: `¿Bloquear la edición de ${JORNADAS[day].name}?`,
+                description: "Los jurados podrán consultar sus fichas, pero dejarán de guardar cambios hasta que habilites la edición.",
                 action: { type: "close-day", day },
-                label: "Cerrar jornada",
-                success: "Jornada cerrada. Ya puedes revisar la validación.",
+                label: "Bloquear edición",
+                success: "Edición bloqueada.",
               })}>
-              <LockKeyhole size={16} aria-hidden="true" /> Cerrar jornada
+              <LockKeyhole size={16} aria-hidden="true" /> Bloquear edición
             </button>
           </>
         ) : (
           <>
             <p>{validatedAt
               ? `Ganadores validados el ${stamp(validatedAt)}. El guion de premiación está disponible.`
-              : pendingTie
+              : missing > 0
+                ? `Faltan ${missing} fichas. Habilita la edición para que los jurados puedan completarlas antes de validar.`
+                : pendingTie
                 ? "Hay empates pendientes. Registra una decisión de Coordinación en Resultados antes de validar."
                 : "Las notas están bloqueadas. Valida los ganadores para habilitar el guion de premiación."}</p>
             {validatedAt ? (
@@ -213,7 +202,7 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
                 <ArrowRight size={17} aria-hidden="true" /> Ver guion de premiación
               </button>
             ) : (
-              <button className="button button-primary" type="button" disabled={busy}
+              <button className="button button-primary" type="button" disabled={busy || missing > 0}
                 onClick={() => pendingTie ? openResults(pendingTie.contest.id) : ask({
                   title: `¿Validar los ${groups.length} ganadores de ${JORNADAS[day].name}?`,
                   description: "Se habilitará el guion para que Coordinación pueda compartirlo con el animador.",
@@ -225,12 +214,12 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
               </button>
             )}
             <button type="button" className="text-button" disabled={busy} onClick={() => ask({
-              title: `¿Reabrir la jornada de ${JORNADAS[day].name}?`,
-              description: "Se conservarán las fichas. Los jurados deberán confirmar sus hojas de nuevo y se retirarán los desempates manuales y el guion validado.",
+              title: `¿Habilitar la edición de ${JORNADAS[day].name}?`,
+              description: "Las fichas guardadas se conservan. Si ya había desempates manuales o un guion validado, se retirarán para que puedas revisar los resultados de nuevo.",
               action: { type: "reopen-day", day },
-              label: "Reabrir jornada",
-              success: "Jornada reabierta. Los jurados pueden editar sus fichas.",
-            })}><RotateCcw size={15} aria-hidden="true" /> Reabrir jornada</button>
+              label: "Habilitar edición",
+              success: "Edición habilitada. Los jurados pueden guardar cambios.",
+            })}><RotateCcw size={15} aria-hidden="true" /> Habilitar edición</button>
           </>
         )}
       </div>
@@ -239,10 +228,10 @@ function Workflow({ state, day, coverage, groups, openResults, openReports, busy
           <span className="eyebrow">Atajo de la demo</span>
           <button type="button" className="text-button" disabled={busy} onClick={() => ask({
             title: `¿Completar ${missing} fichas de ${JORNADAS[day].name}?`,
-            description: "Se llenarán solo las fichas pendientes con puntos de ejemplo. Luego cambia a cada jurado para confirmar su hoja.",
+            description: "Se llenarán solo las fichas pendientes con puntos de ejemplo.",
             action: { type: "fill-sample", day },
             label: "Completar fichas",
-            success: "Fichas de ejemplo guardadas. Confirma las hojas desde cada vista de jurado.",
+            success: "Fichas de ejemplo guardadas.",
           })}><Sparkles size={16} aria-hidden="true" /> Completar fichas de ejemplo</button>
         </div>
       )}

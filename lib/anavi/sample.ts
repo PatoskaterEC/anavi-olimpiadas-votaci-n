@@ -69,7 +69,7 @@ function sampleSheets(day: DayId, at: string, version: number, partial: boolean)
 }
 
 function emptyDay(): DayState {
-  return { confirmed: {}, closedAt: null, validatedAt: null, resolutions: {} };
+  return { closedAt: null, validatedAt: null, resolutions: {} };
 }
 
 export function initialDemo(): DemoState {
@@ -80,7 +80,7 @@ export function initialDemo(): DemoState {
     revision: 0,
     sheets: Object.assign({}, ...DAY_IDS.map((day) => sampleSheets(day, at, 0, true))),
     days: {
-      primaria: { ...emptyDay(), confirmed: { "hector-garzon": new Date(now.getTime() - 120_000).toISOString() } },
+      primaria: emptyDay(),
       secundaria: emptyDay(),
     },
     audit: [{ id: 0, day: "primaria", actor: "admin", at, detail: "Se cargaron fichas de ejemplo para ambas jornadas." }],

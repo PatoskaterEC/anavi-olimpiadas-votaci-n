@@ -174,7 +174,6 @@ export type Sheet = {
 export type TieResolution = { delegation: string; reason: string };
 
 export type DayState = {
-  confirmed: Partial<Record<JurorId, string>>;
   closedAt: string | null;
   validatedAt: string | null;
   resolutions: Record<string, TieResolution>;
@@ -193,14 +192,15 @@ export type DemoState = {
   audit: AuditEntry[];
 };
 
+export type SaveAction = { type: "save"; delegation: string; contest: ContestId; scores: number[]; version: number | null };
+
 export type DemoAction =
-  | { type: "save"; delegation: string; contest: ContestId; scores: number[]; version: number | null }
-  | { type: "confirm-sheet" | "close-day" | "reopen-day" | "validate" | "fill-sample"; day: DayId }
-  | { type: "reopen-sheet"; day: DayId; juror: JurorId }
+  | SaveAction
+  | { type: "close-day" | "reopen-day" | "validate" | "fill-sample"; day: DayId }
   | { type: "resolve-tie"; day: DayId; group: string; delegation: string; reason: string };
 
-function jurorDay(day: DayState, juror: JurorId): DayState {
-  return { confirmed: { [juror]: day.confirmed[juror] }, closedAt: day.closedAt, validatedAt: null, resolutions: {} };
+function jurorDay(day: DayState): DayState {
+  return { closedAt: day.closedAt, validatedAt: null, resolutions: {} };
 }
 
 export function viewFor(state: DemoState, actor: Actor): DemoState {
@@ -212,8 +212,8 @@ export function viewFor(state: DemoState, actor: Actor): DemoState {
     revision: state.revision,
     sheets: Object.fromEntries(Object.entries(state.sheets).filter(([, sheet]) => sheet.juror === actor && codes.has(sheet.delegation))),
     days: {
-      primaria: jurorDay(state.days.primaria, actor),
-      secundaria: jurorDay(state.days.secundaria, actor),
+      primaria: jurorDay(state.days.primaria),
+      secundaria: jurorDay(state.days.secundaria),
     },
     audit: [],
   };
@@ -273,7 +273,6 @@ export function dayCoverage(state: DemoState, day: DayId) {
   const jurors = panel.map((juror) => ({
     ...juror,
     count: sheets.filter((sheet) => sheet.juror === juror.id).length,
-    confirmedAt: state.days[day].confirmed[juror.id],
   }));
   return {
     delegations: delegationsFor(day),
@@ -282,6 +281,5 @@ export function dayCoverage(state: DemoState, day: DayId) {
     jurors,
     perJuror,
     expected: perJuror * panel.length,
-    confirmed: jurors.filter((juror) => juror.confirmedAt).length,
   };
 }

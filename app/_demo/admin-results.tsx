@@ -71,7 +71,7 @@ function ResultCard({ day, dayState, group, busy, perform }: Pick<Actions, "busy
           <div>
             <strong>Empate pendiente de resolución</strong>
             <p>{group.tied.map(({ entry }) => entry.country).join(", ")} igualan en puntos y criterios de desempate.</p>
-            {!dayState.closedAt && <small>Cierra la jornada para registrar una decisión.</small>}
+            {!dayState.closedAt && <small>Bloquea la edición para registrar una decisión.</small>}
           </div>
         </div>
       )}

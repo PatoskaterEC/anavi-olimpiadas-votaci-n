@@ -1,7 +1,6 @@
 import {
   CONTESTS,
   JOINT_SHOW,
-  actorName,
   contestEntries,
   dayCoverage,
   isDay,
@@ -45,7 +44,7 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
   }
 
   const day = state.days[entry.day];
-  if (day.closedAt || day.confirmed[juror]) throw new DemoError("La hoja está bloqueada. Coordinación puede reabrirla.", 409);
+  if (day.closedAt) throw new DemoError("Coordinación bloqueó la edición de esta jornada.", 409);
   const key = sheetKey(juror, entry.code, contest.id);
   const previous = state.sheets[key];
   if (previous?.scores.every((score, index) => score === scores[index])) return false;
@@ -67,52 +66,30 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
 function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown>, id: DayId, at: string) {
   const day = state.days[id];
   const coverage = dayCoverage(state, id);
-  if (input.type === "confirm-sheet" && isJuror(actor)) {
-    if (!jurorDays(actor).includes(id)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
-    if (day.confirmed[actor]) return false;
-    if (day.closedAt) throw new DemoError("Coordinación cerró las calificaciones de esta jornada.", 409);
-    if (coverage.jurors.find((juror) => juror.id === actor)?.count !== coverage.perJuror) {
-      throw new DemoError("Guarda todas tus fichas antes de confirmar la hoja.", 409);
-    }
-    day.confirmed[actor] = at;
-    return record(state, actor, id, at, "Confirmó su hoja digital.");
-  }
   if (actor !== "admin") throw new DemoError("Esta acción corresponde a Coordinación.", 403);
 
   switch (input.type) {
     case "fill-sample": {
-      if (day.closedAt) throw new DemoError("Reabre la jornada para completar fichas.", 409);
+      if (day.closedAt) throw new DemoError("Habilita la edición para completar fichas.", 409);
       const added = fillMissingSample(state, id, at);
       if (!added) return false;
       return record(state, actor, id, at, `Completó ${added} fichas pendientes con datos de ejemplo.`);
     }
-    case "reopen-sheet": {
-      if (!isJuror(input.juror)) throw new DemoError("Selecciona un jurado válido.");
-      if (!jurorDays(input.juror).includes(id)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
-      if (day.closedAt) throw new DemoError("Reabre la jornada antes de habilitar una hoja individual.", 409);
-      if (!day.confirmed[input.juror]) return false;
-      delete day.confirmed[input.juror];
-      return record(state, actor, id, at, `Reabrió la hoja de ${actorName(input.juror)}.`);
-    }
     case "close-day": {
       if (day.closedAt) return false;
-      if (coverage.sheets.length !== coverage.expected || coverage.confirmed !== coverage.jurors.length) {
-        throw new DemoError("Para cerrar la jornada, los tres jurados deben completar y confirmar sus hojas.", 409);
-      }
       day.closedAt = at;
-      return record(state, actor, id, at, "Cerró la jornada y bloqueó las calificaciones.");
+      return record(state, actor, id, at, "Bloqueó la edición de las calificaciones.");
     }
     case "reopen-day": {
       if (!day.closedAt) return false;
       day.closedAt = null;
       day.validatedAt = null;
-      day.confirmed = {};
       day.resolutions = {};
-      return record(state, actor, id, at, "Reabrió la jornada. Se retiraron la validación, las decisiones de desempate y las confirmaciones vigentes.");
+      return record(state, actor, id, at, "Habilitó la edición. Se retiraron la validación y las decisiones de desempate vigentes.");
     }
     case "resolve-tie": {
       if (!day.closedAt || day.validatedAt) {
-        throw new DemoError("Registra la decisión después del cierre y antes de validar ganadores.", 409);
+        throw new DemoError("Registra la decisión con la edición bloqueada y antes de validar ganadores.", 409);
       }
       const group = resultGroups(state, id).find((result) => result.id === input.group);
       const row = group?.tied.find(({ entry }) => entry.code === input.delegation);
@@ -128,7 +105,7 @@ function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown
     case "validate": {
       if (day.validatedAt) return false;
       if (!day.closedAt || coverage.sheets.length !== coverage.expected) {
-        throw new DemoError("Completa las fichas y cierra la jornada antes de validar.", 409);
+        throw new DemoError("Todas las fichas deben estar guardadas y la edición bloqueada antes de validar.", 409);
       }
       if (resultGroups(state, id).some((group) => !group.winner)) {
         throw new DemoError("Resuelve los empates pendientes antes de validar ganadores.", 409);

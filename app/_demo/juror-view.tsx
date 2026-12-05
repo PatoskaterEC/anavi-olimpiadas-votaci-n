@@ -1,33 +1,34 @@
-import { ArrowRight, Check, ClipboardCheck, LockKeyhole, Save, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, LockKeyhole, Sparkles } from "lucide-react";
 import { useState } from "react";
 import {
   CONTESTS, JORNADAS, actorName, contestEntries, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
   type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
-import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp, type Actions } from "./ui";
+import type { Draft, useAutosave } from "./autosave";
+import { Badge, ContestIcon, DayPicker, EntryFlags, PageIntro, ProgressBar, TrackBanner, stamp } from "./ui";
 
-type Draft = { scores: (number | null)[]; version: number | null };
 const paradeContests = CONTESTS.filter((contest) => contest.id !== "show");
+const draftStatus = { incomplete: "Faltan criterios", queued: "Guardando…", saving: "Guardando…", failed: "Sin guardar" } as const;
 
-type JurorProps = Actions & {
+type JurorProps = {
   state: DemoState;
   juror: JurorId;
   day: DayId;
   setDay: (day: DayId) => void;
   section: "score" | "progress";
   navigate: (section: "score" | "progress") => void;
+  autosave: ReturnType<typeof useAutosave>;
 };
 
-export function JurorView({ state, juror, day, setDay, section, navigate, busy, ask, perform }: JurorProps) {
+export function JurorView({ state, juror, day, setDay, section, navigate, autosave }: JurorProps) {
   const coverage = dayCoverage(state, day);
   const [code, setCode] = useState(coverage.delegations[0].code);
   const [contestId, setContest] = useState<ContestId>("uniforme");
-  const [drafts, setDrafts] = useState<Partial<Record<string, Draft>>>({});
+  const { drafts, update } = autosave;
 
   const contest = CONTESTS.find((item) => item.id === contestId)!;
   const dayState = state.days[day];
-  const confirmedAt = dayState.confirmed[juror];
-  const locked = Boolean(dayState.closedAt || confirmedAt);
+  const locked = Boolean(dayState.closedAt);
   const show = contestId === "show";
   const paradeLineup = contestEntries("uniforme", day);
   const showLineup = contestEntries("show", day);
@@ -41,13 +42,8 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
   const countOn = coverage.sheets.length;
   const showDone = Boolean(getSheet(state, juror, showEntry.code, "show"));
 
-  function updateDraft(draft: Draft | null) {
-    setDrafts((current) => {
-      const next = { ...current };
-      if (draft) next[key] = draft;
-      else delete next[key];
-      return next;
-    });
+  function updateDraft(draft: Omit<Draft, "status"> | null, delay = 0) {
+    update(juror, key, { delegation: entry.code, contest: contestId }, draft, delay);
   }
 
   return (
@@ -55,7 +51,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
       {section === "score" ? (
         <TrackBanner title="Mesa del jurado" description={`${actorName(juror)} · Selecciona una delegación y califica cada criterio.`} />
       ) : (
-        <PageIntro eyebrow={actorName(juror)} title="Mi avance" description="Revisa las fichas guardadas y confirma tu hoja digital cuando esté completa." />
+        <PageIntro eyebrow={actorName(juror)} title="Mi avance" description="Revisa qué fichas ya se guardaron y cuáles te faltan." />
       )}
       <div className="section-toolbar">
         <DayPicker day={day} onChange={setDay} days={jurorDays(juror)} />
@@ -67,8 +63,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
       </div>
       {locked && (
         <div className="lock-notice"><LockKeyhole size={18} aria-hidden="true" />
-          {dayState.closedAt ? "Coordinación cerró esta jornada. Tus fichas están disponibles para consulta." :
-            `Confirmaste tu hoja el ${stamp(confirmedAt!)}. Coordinación puede reabrirla si necesitas corregirla.`}
+          Coordinación bloqueó la edición de esta jornada. Puedes consultar tus fichas guardadas.
         </div>
       )}
       {section === "score" ? (
@@ -113,7 +108,7 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
               </div>
             )}
             <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
-              draft={drafts[key]} setDraft={updateDraft} locked={locked} busy={busy} perform={perform} />
+              draft={drafts[key]} setDraft={updateDraft} locked={locked} />
           </section>
         </div>
       ) : (
@@ -123,23 +118,11 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
               <span className="stat-icon stat-teal"><ClipboardCheck size={22} aria-hidden="true" /></span>
               <div>
                 <h2>{countOn} de {coverage.perJuror} fichas guardadas</h2>
-                <p>{confirmedAt ? "Confirmaste tu hoja digital." : countOn === coverage.perJuror
-                  ? "Tu hoja está lista para confirmar." : `Quedan ${coverage.perJuror - countOn} fichas por calificar.`}</p>
+                <p>{countOn === coverage.perJuror
+                  ? "Todas tus fichas están guardadas." : `Quedan ${coverage.perJuror - countOn} fichas por completar y guardar.`}</p>
               </div>
             </div>
             <ProgressBar value={countOn} max={coverage.perJuror} label="Fichas guardadas de mi hoja" />
-            {Object.keys(drafts).length > 0 && !locked && <p className="draft-warning">Guarda o descarta los borradores antes de confirmar.</p>}
-            <button type="button" className="button button-primary"
-              disabled={busy || locked || countOn !== coverage.perJuror || Object.keys(drafts).length > 0}
-              onClick={() => ask({
-                title: `¿Confirmar tu hoja de ${JORNADAS[day].name}?`,
-                description: `Se enviarán tus ${coverage.perJuror} fichas a Coordinación. Para editar después de confirmar, solicita que reabran tu hoja.`,
-                label: "Confirmar hoja",
-                action: { type: "confirm-sheet", day },
-                success: "Hoja digital confirmada.",
-              })}>
-              <Check size={18} aria-hidden="true" /> {confirmedAt ? "Hoja confirmada" : "Confirmar hoja"}
-            </button>
           </section>
           <section className="panel">
             <div className="panel-heading"><div><h2>Mis fichas</h2><p>Abre un certamen para consultar o editar su calificación.</p></div></div>
@@ -151,12 +134,13 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
                     {contests.map((rubric) => {
                       const saved = getSheet(state, juror, item.code, rubric.id);
                       const draft = drafts[sheetKey(juror, item.code, rubric.id)];
+                      const status = draft ? draftStatus[draft.status] : saved ? stamp(saved.savedAt) : "Pendiente";
                       return (
-                        <button type="button" key={rubric.id} className={saved ? "review-saved" : ""}
-                          aria-label={`${item.country}, ${rubric.name}: ${draft ? "Borrador" : saved ? `Guardada el ${stamp(saved.savedAt)}` : "Pendiente"}`}
+                        <button type="button" key={rubric.id} className={saved && !draft ? "review-saved" : ""}
+                          aria-label={`${item.country}, ${rubric.name}: ${status}`}
                           onClick={() => { setCode(item.members[0].code); setContest(rubric.id); navigate("score"); }}>
-                          {saved ? <Check size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}
-                          <span><strong>{rubric.shortName}</strong><small>{draft ? "Borrador sin guardar" : saved ? stamp(saved.savedAt) : "Pendiente"}</small></span>
+                          {saved && !draft ? <Check size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}
+                          <span><strong>{rubric.shortName}</strong><small>{status}</small></span>
                         </button>
                       );
                     })}
@@ -172,20 +156,21 @@ export function JurorView({ state, juror, day, setDay, section, navigate, busy, 
 }
 
 function ScoreEditor({
-  entry, contest, sheet, draft, setDraft, locked, busy, perform,
-}: Pick<Actions, "busy" | "perform"> & {
+  entry, contest, sheet, draft, setDraft, locked,
+}: {
   entry: ContestEntry;
   contest: Contest;
   sheet?: Sheet;
   draft?: Draft;
-  setDraft: (draft: Draft | null) => void;
+  setDraft: (draft: Omit<Draft, "status"> | null, delay?: number) => void;
   locked: boolean;
 }) {
   const scores = draft?.scores ?? sheet?.scores ?? contest.criteria.map(() => null);
   const points = scores.filter((score): score is number => score !== null);
-  const stale = Boolean(draft && draft.version !== (sheet?.version ?? null));
+  const saving = draft?.status === "saving";
+  const stale = Boolean(draft && !saving && draft.version !== (sheet?.version ?? null));
   const max = maxScore(contest);
-  const badge = draft ? "Sin guardar" : sheet ? "Guardada" : "Pendiente";
+  const badge = draft ? draftStatus[draft.status] : sheet ? "Guardada" : "Pendiente";
 
   function choose(index: number, score: number) {
     const next = [...scores];
@@ -194,15 +179,7 @@ function ScoreEditor({
       setDraft(null);
       return;
     }
-    setDraft({ scores: next, version: sheet?.version ?? null });
-  }
-
-  async function save() {
-    if (!draft || points.length !== contest.criteria.length || stale) return;
-    const saved = await perform({
-      type: "save", delegation: entry.code, contest: contest.id, scores: points, version: draft.version,
-    }, `Calificación guardada · ${entry.country}.`);
-    if (saved) setDraft(null);
+    setDraft({ scores: next, version: sheet?.version ?? null }, sheet ? 450 : 0);
   }
 
   return (
@@ -210,7 +187,7 @@ function ScoreEditor({
       <div className="rubric-heading">
         <ContestIcon contest={contest} />
         <div><h3>{contest.name}</h3><p>{contest.criteria.length} criterios · Máximo {max} puntos</p></div>
-        <Badge tone={draft || !sheet ? "waiting" : "good"}>{badge}</Badge>
+        <span role="status"><Badge tone={draft || !sheet ? "waiting" : "good"}>{badge}</Badge></span>
       </div>
       {contest.note && <p className="rubric-note">{contest.note}</p>}
       {entry.members.length > 1 && <p className="rubric-note">Califica la presentación en conjunto. Esta ficha cuenta una sola vez para ambos cursos.</p>}
@@ -221,7 +198,7 @@ function ScoreEditor({
             <div className="score-values">
               {Array.from({ length: criterion.max + 1 }, (_, score) => (
                 <button type="button" key={score} aria-label={`${criterion.name}: ${score} de ${criterion.max}`}
-                  aria-pressed={scores[index] === score} disabled={locked || busy || stale} onClick={() => choose(index, score)}>
+                  aria-pressed={scores[index] === score} disabled={locked || saving || stale} onClick={() => choose(index, score)}>
                   {score}
                 </button>
               ))}
@@ -229,7 +206,8 @@ function ScoreEditor({
           </div>
         ))}
       </div>
-      {stale && <p className="draft-warning" role="alert">Esta ficha cambió en otro dispositivo. Descarta el borrador para ver los puntos guardados.</p>}
+      {stale && <p className="draft-warning" role="alert">Esta ficha cambió en otra sesión. Descarta el borrador para ver los puntos guardados.</p>}
+      {!stale && draft?.status === "failed" && <p className="draft-warning" role="alert">No se guardaron los cambios. {draft.error}</p>}
       <div className="rubric-footer">
         <div>
           <span className="eyebrow">Subtotal{points.length > 0 && points.length !== scores.length ? " parcial" : ""}</span>
@@ -237,11 +215,14 @@ function ScoreEditor({
           {sheet && <small>Último guardado: <time dateTime={sheet.savedAt}>{stamp(sheet.savedAt)}</time></small>}
         </div>
         <div className="rubric-actions">
-          {draft && <button type="button" className="text-button" disabled={busy} onClick={() => setDraft(null)}>Descartar borrador</button>}
-          <button type="button" className="button button-primary" onClick={save}
-            disabled={busy || locked || stale || !draft || points.length !== contest.criteria.length}>
-            <Save size={18} aria-hidden="true" /> {busy ? "Guardando…" : "Guardar calificación"}
-          </button>
+          {!locked && !draft && !sheet && <small>Se guarda al completar todos los criterios.</small>}
+          {!locked && !stale && draft?.status === "failed" && (
+            <button type="button" className="button button-secondary"
+              onClick={() => setDraft({ scores: draft.scores, version: draft.version })}>Reintentar guardado</button>
+          )}
+          {(stale || (locked && draft && !saving)) && (
+            <button type="button" className="text-button" onClick={() => setDraft(null)}>Descartar borrador</button>
+          )}
         </div>
       </div>
     </div>
