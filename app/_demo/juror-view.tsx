@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 import {
   JORNADAS, actorName, contestEntries, contestsFor, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
@@ -30,7 +30,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
   const coverage = dayCoverage(state, day);
   const [code, setCode] = useState(coverage.delegations[0].code);
   const heading = useRef<HTMLHeadingElement>(null);
-  const advancing = useRef(false);
+  const focusSheet = useRef(false);
   const { drafts, update } = autosave;
 
   const { contestId, paradeContestId } = scoring;
@@ -43,21 +43,36 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
   const showLineup = contestEntries("show", day, state);
   const lineup = contestEntries(contestId, day, state);
   const entry = lineup.find((item) => item.members.some((member) => member.code === code)) ?? lineup[0];
-  const nextContest = show ? undefined : paradeContests
-    .slice(paradeContests.findIndex((item) => item.id === contestId) + 1)
-    .find((item) => contestEntries(item.id, day, state).some((candidate) =>
-      candidate.members.some((member) => member.code === code),
-    ));
+  const paradeLineups = paradeContests.map((item) => ({ contest: item, entries: contestEntries(item.id, day, state) }));
+  const orderedDelegations = JORNADAS[day].levels.flatMap((level) =>
+    coverage.delegations.filter((delegation) => delegation.level === level),
+  );
+  const paradeSheets = orderedDelegations.flatMap((delegation) =>
+    paradeLineups.filter(({ entries }) => entries.some(({ code }) => code === delegation.code))
+      .map(({ contest }) => ({ delegation, contest })),
+  );
+  const sheetIndex = paradeSheets.findIndex((item) => item.delegation.code === entry.code && item.contest.id === contestId);
+  const previous = paradeSheets[sheetIndex - 1];
+  const previousContest = previous?.delegation.code === entry.code ? previous.contest : undefined;
+  const next = sheetIndex >= 0 ? paradeSheets[sheetIndex + 1] : undefined;
+  const nextDelegation = next && next.delegation.code !== entry.code;
   const key = sheetKey(juror, entry.code, contestId);
   const countOn = coverage.sheets.length;
   const showSaved = coverage.sheets.filter((sheet) => sheet.contest === "show").length;
 
   useEffect(() => {
-    if (!advancing.current) return;
-    advancing.current = false;
+    if (!focusSheet.current) return;
+    focusSheet.current = false;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
-  }, [contestId]);
+  }, [contestId, entry.code]);
+
+  function selectEntry(item: ContestEntry) {
+    if (item.code === entry.code) return;
+    setCode(item.members[0].code);
+    const first = paradeSheets.find(({ delegation }) => delegation.code === item.code);
+    if (!show && first) selectContest(first.contest.id);
+  }
 
   function updateDraft(draft: Omit<Draft, "status"> | null, delay = 0) {
     update(juror, key, { delegation: entry.code, contest: contestId }, draft, delay);
@@ -67,7 +82,11 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
     <>
       <PageIntro eyebrow={actorName(juror, state)} title="Mesa del jurado" description="Elige qué quieres calificar y luego selecciona a quién vas a evaluar." />
       <div className="section-toolbar">
-        <DayPicker day={day} onChange={setDay} days={jurorDays(juror, state)} />
+        <DayPicker day={day} onChange={(nextDay) => {
+          if (nextDay === day) return;
+          if (!show && paradeContests[0]) selectContest(paradeContests[0].id);
+          setDay(nextDay);
+        }} days={jurorDays(juror, state)} />
       </div>
       {locked && (
         <div className="lock-notice"><LockKeyhole size={18} aria-hidden="true" />
@@ -100,12 +119,12 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
           </div>
           {!show && (
             <div className="rubric-tabs" role="group" aria-label="Certamen del desfile">
-              {paradeContests.map((item) => (
+              {paradeLineups.map(({ contest: item, entries }) => (
                 <button type="button" key={item.id} aria-pressed={item.id === contestId} onClick={() => selectContest(item.id)}>
                   <span>{contestLabel(item)}</span>
                   <ScoringProgress
                     saved={coverage.sheets.filter((sheet) => sheet.contest === item.id).length}
-                    expected={contestEntries(item.id, day, state).length}
+                    expected={entries.length}
                   />
                 </button>
               ))}
@@ -126,7 +145,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
                   const status = draft ? draftStatus[draft.status] : saved ? "Completado" : incomplete ? "Faltan criterios" : "Pendiente";
                   return (
                     <button type="button" key={item.code} aria-pressed={item.code === entry.code}
-                      onClick={() => { if (item.code !== entry.code) setCode(item.members[0].code); }}>
+                      onClick={() => selectEntry(item)}>
                       <EntryFlags entry={item} />
                       <span><strong>{item.country}</strong><small>{item.course}</small></span>
                       <span className={saved ? "delegation-status delegation-saved" : "delegation-status"}>
@@ -145,14 +164,25 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
             </div>
             <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
               incomplete={state.incompleteSheets?.[key]} draft={drafts[key]} setDraft={updateDraft} locked={locked} headingRef={heading} />
-            {nextContest && (
-              <div className="score-next">
-                <p>Sigues con <strong>{entry.country}</strong></p>
-                <button className="button button-secondary" type="button"
-                  onClick={() => { advancing.current = true; selectContest(nextContest.id); }}>
-                  Siguiente: {contestLabel(nextContest)} <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </div>
+            {(previousContest || next) && (
+              <nav className="score-navigation" aria-label="Navegar entre fichas">
+                {previousContest && (
+                  <button className="button button-secondary" type="button"
+                    onClick={() => { focusSheet.current = true; selectContest(previousContest.id); }}>
+                    <ArrowLeft size={16} aria-hidden="true" /> Anterior: {contestLabel(previousContest)}
+                  </button>
+                )}
+                {next && (
+                  <button className="button button-secondary score-forward" type="button" onClick={() => {
+                    focusSheet.current = true;
+                    if (nextDelegation) setCode(next.delegation.code);
+                    selectContest(next.contest.id);
+                  }}>
+                    {nextDelegation ? `Siguiente delegación: ${next.delegation.country}` : `Siguiente: ${contestLabel(next.contest)}`}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </nav>
             )}
           </section>
         </div>
