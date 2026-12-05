@@ -90,6 +90,12 @@ export function initialDemo(): DemoState {
 export function fillMissingSample(state: DemoState, day: DayId, at: string) {
   const missing = Object.entries(sampleSheets(day, at, state.revision + 1, false))
     .filter(([key]) => !state.sheets[key]);
-  for (const [key, sheet] of missing) state.sheets[key] = sheet;
+  for (const [key, sheet] of missing) {
+    const incomplete = state.incompleteSheets?.[key];
+    state.sheets[key] = incomplete
+      ? { ...sheet, scores: incomplete.scores.map((score, index) => score ?? sheet.scores[index]) }
+      : sheet;
+    if (incomplete && state.incompleteSheets) delete state.incompleteSheets[key];
+  }
   return missing.length;
 }

@@ -2,7 +2,7 @@ import { ArrowRight, Check, Flag, LockKeyhole, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 import {
   JORNADAS, actorName, contestEntries, contestsFor, dayCoverage, getSheet, jurorDays, maxScore, sheetKey, total,
-  type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type JurorId, type Sheet,
+  type Contest, type ContestEntry, type ContestId, type DayId, type DemoState, type IncompleteSheet, type JurorId, type Sheet,
 } from "@/lib/anavi/event";
 import type { Draft, useAutosave } from "./autosave";
 import { criterionGuidance } from "./criterion-guidance";
@@ -119,9 +119,11 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
               <div className="delegation-level" key={level}>
                 <h3 className="eyebrow">Nivel {level}</h3>
                 {lineup.filter((item) => item.level === level).map((item) => {
-                  const draft = drafts[sheetKey(juror, item.code, contestId)];
+                  const itemKey = sheetKey(juror, item.code, contestId);
+                  const draft = drafts[itemKey];
                   const saved = !draft && getSheet(state, juror, item.code, contestId);
-                  const status = draft ? draftStatus[draft.status] : saved ? "Completado" : "Pendiente";
+                  const incomplete = state.incompleteSheets?.[itemKey];
+                  const status = draft ? draftStatus[draft.status] : saved ? "Completado" : incomplete ? "Faltan criterios" : "Pendiente";
                   return (
                     <button type="button" key={item.code} aria-pressed={item.code === entry.code}
                       onClick={() => { if (item.code !== entry.code) setCode(item.members[0].code); }}>
@@ -142,7 +144,7 @@ export function JurorView({ state, juror, day, setDay, autosave, scoring, select
               <div><h2>{entry.country}</h2><p>{entry.course} · Nivel {entry.level}</p></div>
             </div>
             <ScoreEditor entry={entry} contest={contest} sheet={getSheet(state, juror, entry.code, contestId)}
-              draft={drafts[key]} setDraft={updateDraft} locked={locked} headingRef={heading} />
+              incomplete={state.incompleteSheets?.[key]} draft={drafts[key]} setDraft={updateDraft} locked={locked} headingRef={heading} />
             {nextContest && (
               <div className="score-next">
                 <p>Sigues con <strong>{entry.country}</strong></p>
@@ -176,31 +178,37 @@ function ScoringProgress({ saved, expected }: { saved: number; expected: number 
 }
 
 function ScoreEditor({
-  entry, contest, sheet, draft, setDraft, locked, headingRef,
+  entry, contest, sheet, incomplete, draft, setDraft, locked, headingRef,
 }: {
   entry: ContestEntry;
   contest: Contest;
   sheet?: Sheet;
+  incomplete?: IncompleteSheet;
   draft?: Draft;
   setDraft: (draft: Omit<Draft, "status"> | null, delay?: number) => void;
   locked: boolean;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const scores = draft?.scores ?? sheet?.scores ?? contest.criteria.map(() => null);
+  const stored = sheet ?? incomplete;
+  const scores = draft?.scores ?? stored?.scores ?? contest.criteria.map(() => null);
   const points = scores.filter((score): score is number => score !== null);
   const saving = draft?.status === "saving";
-  const stale = Boolean(draft && !saving && draft.version !== (sheet?.version ?? null));
+  const stale = Boolean(draft && !saving && draft.version !== (stored?.version ?? null));
   const max = maxScore(contest);
-  const badge = draft ? draftStatus[draft.status] : sheet ? "Guardada" : "Pendiente";
+  const badge = draft ? draftStatus[draft.status] : sheet ? "Guardada" : incomplete ? "Faltan criterios" : "Pendiente";
 
   function choose(index: number, score: number) {
+    const removing = scores[index] === score;
+    if (removing && sheet && !window.confirm(
+      `¿Quitar el puntaje de «${contest.criteria[index].name}»?\n\nLa ficha quedará incompleta y dejará de contar en los resultados hasta que vuelvas a completarla.`,
+    )) return;
     const next = [...scores];
-    next[index] = score;
-    if (sheet && next.every((value, index) => value === sheet.scores[index])) {
+    next[index] = removing ? null : score;
+    if (stored && next.every((value, index) => value === stored.scores[index])) {
       setDraft(null);
       return;
     }
-    setDraft({ scores: next, version: sheet?.version ?? null }, sheet ? 450 : 0);
+    setDraft({ scores: next, version: stored?.version ?? null }, stored && !removing ? 450 : 0);
   }
 
   return (
@@ -212,6 +220,7 @@ function ScoreEditor({
       </div>
       {contest.note && <p className="rubric-note">{contest.note}</p>}
       {entry.members.length > 1 && <p className="rubric-note">Califica la presentación en conjunto. Esta ficha cuenta una sola vez para ambos cursos.</p>}
+      {!locked && <p className="score-hint">Toca de nuevo un número marcado para quitarlo.</p>}
       <div className="criteria">
         {contest.criteria.map((criterion, index) => {
           const description = criterionGuidance[contest.id]?.[criterion.name];
@@ -240,10 +249,10 @@ function ScoreEditor({
         <div>
           <span className="eyebrow">Subtotal{points.length > 0 && points.length !== scores.length ? " parcial" : ""}</span>
           <div className="score-total" aria-live="polite">{points.length ? total(points) : "—"} <span>/ {max} pts</span></div>
-          {sheet && <small>Último guardado: <time dateTime={sheet.savedAt}>{stamp(sheet.savedAt)}</time></small>}
+          {stored && <small>Último guardado: <time dateTime={stored.savedAt}>{stamp(stored.savedAt)}</time></small>}
         </div>
         <div className="rubric-actions">
-          {!locked && !draft && !sheet && <small>Se guarda al completar todos los criterios.</small>}
+          {!locked && !draft && !stored && <small>Se guarda al completar todos los criterios.</small>}
           {!locked && !stale && draft?.status === "failed" && (
             <button type="button" className="button button-secondary"
               onClick={() => setDraft({ scores: draft.scores, version: draft.version })}>Reintentar guardado</button>

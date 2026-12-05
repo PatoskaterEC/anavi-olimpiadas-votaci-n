@@ -37,30 +37,45 @@ function saveSheet(state: DemoState, juror: JurorId, input: Record<string, unkno
   if (!entry) throw new DemoError("Selecciona una participación válida para este certamen.");
   if (!jurorDays(juror, state).includes(entry.day)) throw new DemoError("Este jurado no está asignado a esa jornada.", 403);
 
-  const { scores } = input;
-  if (!Array.isArray(scores) || scores.length !== contest.criteria.length ||
-    !contest.criteria.every(({ max }, index) => Number.isInteger(scores[index]) && scores[index] >= 0 && scores[index] <= max)) {
-    throw new DemoError("Puntúa todos los criterios con números enteros dentro de su escala.");
-  }
-
   const day = state.days[entry.day];
   if (day.closedAt) throw new DemoError("Coordinación bloqueó la edición de esta jornada.", 409);
   const key = sheetKey(juror, entry.code, contest.id);
-  const previous = state.sheets[key];
+  const previousComplete = state.sheets[key];
+  const previous = previousComplete ?? state.incompleteSheets?.[key];
+  const { scores } = input;
+  if (!Array.isArray(scores) || scores.length !== contest.criteria.length ||
+    !contest.criteria.every(({ max }, index) => {
+      const score = scores[index];
+      return score === null || (typeof score === "number" && Number.isInteger(score) && score >= 0 && score <= max);
+    })) {
+    throw new DemoError("Puntúa los criterios con números enteros dentro de su escala.");
+  }
+  const points = scores.filter((score): score is number => score !== null);
+  const complete = points.length === scores.length;
+  if (!complete && !previous) throw new DemoError("Puntúa todos los criterios para guardar la ficha por primera vez.");
   if (previous?.scores.every((score, index) => score === scores[index])) return false;
   if ((previous?.version ?? null) !== input.version) {
     throw new DemoError("La ficha cambió en otro dispositivo. Descarta el borrador y revisa los puntos guardados.", 409);
   }
-  state.sheets[key] = {
+  const sheet = {
     juror,
     delegation: entry.code,
     contest: contest.id,
-    scores,
     savedAt: at,
     version: state.revision + 1,
   };
-  const summary = previous ? `${total(previous.scores)} → ${total(scores)} pts` : `${total(scores)} pts`;
-  return record(state, juror, entry.day, at, `${previous ? "Editó" : "Guardó"} ${contest.name} · ${entry.country} (${summary}).`);
+  const target = `${contest.name} · ${entry.country}`;
+  if (!complete) {
+    (state.incompleteSheets ??= {})[key] = { ...sheet, scores };
+    delete state.sheets[key];
+    return record(state, juror, entry.day, at, previousComplete
+      ? `Dejó incompleta la ficha de ${target}. Ya no cuenta en los resultados.`
+      : `Actualizó la ficha incompleta de ${target}.`);
+  }
+  state.sheets[key] = { ...sheet, scores: points };
+  if (state.incompleteSheets) delete state.incompleteSheets[key];
+  const summary = previousComplete ? `${total(previousComplete.scores)} → ${total(points)} pts` : `${total(points)} pts`;
+  return record(state, juror, entry.day, at, `${previousComplete ? "Editó" : "Guardó"} ${target} (${summary}).`);
 }
 
 function changeDay(state: DemoState, actor: Actor, input: Record<string, unknown>, id: DayId, at: string) {

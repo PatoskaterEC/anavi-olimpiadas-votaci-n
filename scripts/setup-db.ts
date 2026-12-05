@@ -17,6 +17,11 @@ async function setup() {
       if (!schema.editions) {
         await tx.unsafe(await readFile("supabase/migrations/001_anavi.sql", "utf8")).simple();
       }
+      const [points] = await tx`select is_nullable from information_schema.columns
+        where table_schema = 'anavi' and table_name = 'puntajes' and column_name = 'puntos'`;
+      if (points.is_nullable === "NO") {
+        await tx.unsafe(await readFile("supabase/migrations/002_incomplete_scores.sql", "utf8")).simple();
+      }
       const seeded = await tx`insert into anavi.ediciones (id) values (${edition}) on conflict do nothing returning id`;
       if (seeded.length) {
         for (const day of DAY_IDS) {

@@ -177,6 +177,8 @@ export type Sheet = {
   version: number;
 };
 
+export type IncompleteSheet = Omit<Sheet, "scores"> & { scores: (number | null)[] };
+
 export type TieResolution = { delegation: string; reason: string };
 
 export type DayState = {
@@ -193,6 +195,7 @@ export type DemoState = {
   schemaVersion?: number;
   revision: number;
   sheets: Record<string, Sheet>;
+  incompleteSheets?: Record<string, IncompleteSheet>;
   archivedSheets?: Record<string, Sheet>;
   days: Record<DayId, DayState>;
   audit: AuditEntry[];
@@ -200,7 +203,7 @@ export type DemoState = {
   catalog?: { contests: Contest[]; entries: Partial<Record<ContestId, ContestEntry[]>>; delegations: Delegation[] };
 };
 
-export type SaveAction = { type: "save"; delegation: string; contest: ContestId; scores: number[]; version: number | null };
+export type SaveAction = { type: "save"; delegation: string; contest: ContestId; scores: (number | null)[]; version: number | null };
 
 export type DemoAction =
   | SaveAction
@@ -219,6 +222,9 @@ export function viewFor(state: DemoState, actor: Actor): DemoState {
   return {
     revision: state.revision,
     sheets: Object.fromEntries(Object.entries(state.sheets).filter(([, sheet]) => sheet.juror === actor && codes.has(sheet.delegation))),
+    incompleteSheets: Object.fromEntries(Object.entries(state.incompleteSheets ?? {}).filter(([, sheet]) =>
+      sheet.juror === actor && codes.has(sheet.delegation),
+    )),
     days: {
       primaria: jurorDay(state.days.primaria),
       secundaria: jurorDay(state.days.secundaria),

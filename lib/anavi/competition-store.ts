@@ -3,7 +3,8 @@ import { lockEdition, requireAccount } from "./accounts";
 import { db, edition, type Database } from "./db";
 import {
   DAY_IDS, sheetKey,
-  type Actor, type AuditEntry, type Contest, type ContestId, type DayId, type DayState, type Delegation, type DemoState, type Sheet,
+  type Actor, type AuditEntry, type Contest, type ContestId, type DayId, type DayState, type Delegation,
+  type DemoState, type IncompleteSheet, type Sheet,
 } from "./event";
 import { applyDemoAction } from "./mutations";
 
@@ -31,7 +32,7 @@ async function readState(sql: Database, actor: Actor): Promise<DemoState> {
     sql<{ id: string; day: DayId; name: string }[]>`
       select u.id, j.jornada as day, u.nombre as name from anavi.jurado_jornadas j join anavi.usuarios u on u.id = j.jurado
       where j.edicion = ${edition} order by j.orden`,
-    sql<Sheet[]>`select f.jurado as juror, f.participacion as delegation, f.certamen as contest,
+    sql<IncompleteSheet[]>`select f.jurado as juror, f.participacion as delegation, f.certamen as contest,
         to_char(f.guardada_en at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "savedAt",
         f.version, array_agg(p.puntos order by p.criterio) as scores
       from anavi.fichas f join anavi.puntajes p using (edicion, certamen, participacion, jurado)
@@ -51,11 +52,23 @@ async function readState(sql: Database, actor: Actor): Promise<DemoState> {
   }])) as DemoState["days"];
   for (const { day, group, delegation, reason } of resolutions) days[day].resolutions[group] = { delegation, reason };
 
+  const completeSheets: DemoState["sheets"] = {};
+  const incompleteSheets: Record<string, IncompleteSheet> = {};
+  for (const sheet of sheets) {
+    const { juror, delegation, contest, scores } = sheet;
+    const key = sheetKey(juror, delegation, contest);
+    if (scores.every((score): score is number => score !== null)) {
+      completeSheets[key] = { ...sheet, scores };
+    } else if (!admin) {
+      incompleteSheets[key] = sheet;
+    }
+  }
   return {
     revision: editions[0].revision,
     days,
     audit,
-    sheets: Object.fromEntries(sheets.map((sheet) => [sheetKey(sheet.juror, sheet.delegation, sheet.contest), sheet])),
+    sheets: completeSheets,
+    incompleteSheets,
     panels: Object.fromEntries(DAY_IDS.map((day) => [day, assignments.filter((item) => item.day === day).map(({ id, name }) => ({
       id, name, initials: name.split(/\s+/).slice(0, 2).map((word) => word[0].toUpperCase()).join(""),
     }))])) as DemoState["panels"],
@@ -95,7 +108,8 @@ export function changeCompetition(request: NextRequest, action: Record<string, u
     if (action.type === "save") {
       const contest = action.contest as ContestId;
       const code = action.delegation as string;
-      const sheet = state.sheets[sheetKey(id, code, contest)];
+      const key = sheetKey(id, code, contest);
+      const sheet: Sheet | IncompleteSheet = state.incompleteSheets?.[key] ?? state.sheets[key];
       await sql`insert into anavi.fichas values (${edition}, ${contest}, ${code}, ${id}, ${day}, ${at}, ${revision})
         on conflict (edicion, certamen, participacion, jurado)
         do update set guardada_en = excluded.guardada_en, version = excluded.version`;

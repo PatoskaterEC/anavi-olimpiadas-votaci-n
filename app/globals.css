@@ -661,6 +661,7 @@ small { font-size: .86em; }
 .rubric-heading h3 { color: var(--navy-dark); font-size: 16px; font-weight: 850; line-height: 1.24; scroll-margin-top: 80px; }
 .rubric-heading .badge { align-self: center; }
 .rubric-note { margin-top: 11px; padding: 7px 9px; border-radius: 7px; color: var(--muted); background: #f4f6fb; font-size: 11px; }
+.score-hint { margin-top: 11px; color: var(--muted); font-size: 12px; }
 .criteria { margin-top: 12px; border-top: 1px solid var(--line); }
 .criterion-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .criterion-row strong { display: block; font-size: 13px; font-weight: 800; }

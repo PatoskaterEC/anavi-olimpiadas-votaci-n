@@ -46,9 +46,9 @@ export function useAutosave(save: (juror: JurorId, action: SaveAction) => Promis
       replace(null);
       return;
     }
-    const scores = draft.scores.filter((score): score is number => score !== null);
-    if (scores.length !== draft.scores.length) {
-      replace({ ...draft, status: "incomplete" });
+    const { scores, version } = draft;
+    if (version === null && scores.some((score) => score === null)) {
+      replace(scores.every((score) => score === null) ? null : { ...draft, status: "incomplete" });
       return;
     }
 
@@ -56,7 +56,7 @@ export function useAutosave(save: (juror: JurorId, action: SaveAction) => Promis
       timers.current.delete(key);
       replace({ ...draft, status: "saving" });
       try {
-        await save(juror, { ...target, type: "save", scores, version: draft.version });
+        await save(juror, { ...target, type: "save", scores, version });
         replace(null);
       } catch (error) {
         replace({ ...draft, status: "failed", error: error instanceof Error ? error.message : "Intenta guardar de nuevo." });
